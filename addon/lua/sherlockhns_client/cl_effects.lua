@@ -1,18 +1,21 @@
 -- Efeitos de câmera/sensação (cliente): FOV dinâmico pela velocidade e batimento cardíaco
 -- quando um killer está por perto. Opções em Configurações > Geral (cl_menu.lua).
 
-local SH            = SherlockHNS
+local SH                = SherlockHNS
 
-local cvFov         = CreateClientConVar("hns_fov_dynamic", "1", true, false,
+local cvFov             = CreateClientConVar("hns_fov_dynamic", "1", true, false,
     "FOV dinâmico conforme a velocidade (0/1).", 0, 1)
-local cvReact       = CreateClientConVar("hns_fov_reactivity", "50", true, false,
+local cvReact           = CreateClientConVar("hns_fov_reactivity", "50", true, false,
     "Reatividade do FOV à velocidade (0-100).", 0, 100)
-local cvHeart       = CreateClientConVar("hns_heartbeat", "1", true, false,
+local cvHeart           = CreateClientConVar("hns_heartbeat", "1", true, false,
     "Batimento cardíaco quando um killer está próximo (0/1).", 0, 1)
 
-local HEART_SOUND   = "player/heartbeat1.wav"
-local HEART_RADIUS  = 1200 -- unidades
-local MAX_EXTRA_FOV = 30   -- graus com reatividade 100
+local HEART_SOUND       = "player/heartbeat1.wav"
+local HEART_RADIUS      = 1200                   -- unidades
+local MAX_EXTRA_FOV     = 30                     -- graus com reatividade 100
+local HEART_Z_TOLERANCE = 150                    -- diferença de altura (u) para contar como "mesmo andar"
+local HEART_FOV_COS     = math.cos(math.rad(60)) -- meio-ângulo do cone de visão do killer (120° total)
+local KILLER_EYE        = Vector(0, 0, 48)
 
 local function U(v) return SH.UI.Unit(v) end
 
@@ -134,8 +137,26 @@ local function PlayBeat(lp, volume, pitch)
     beatPatch:PlayEx(volume, pitch)
 end
 
+-- O killer enxerga o runner? (dentro do cone de visão e sem geometria no caminho)
+local function KillerSees(k, kPos, targetEye)
+    local kEye = kPos + KILLER_EYE
+    local dir = targetEye - kEye
+    if dir:LengthSqr() < 1 then return true end
+    dir:Normalize()
+
+    if dir:Dot(k:EyeAngles():Forward()) < HEART_FOV_COS then return false end
+
+    local tr = util.TraceLine({
+        start  = kEye,
+        endpos = targetEye,
+        mask   = MASK_SOLID_BRUSHONLY, -- só mapa: chão/teto/parede bloqueiam
+    })
+    return not tr.Hit
+end
+
 local function Scan(lp)
     local eye, best = lp:GetPos(), 0
+    local targetEye = lp:EyePos()
     local r2 = HEART_RADIUS * HEART_RADIUS
 
     local crouchSilent = GetGlobalBool("sherlockhns_hb_crouch_silent", true)
@@ -143,9 +164,14 @@ local function Scan(lp)
     for _, k in ipairs(team.GetPlayers(TEAM_KILLERS)) do
         if k ~= lp and IsValid(k) and k:Alive() and k:GetObserverMode() == OBS_MODE_NONE
             and not (crouchSilent and k:Crouching()) then
-            local d2 = BodyPos(k):DistToSqr(eye)
+            local kPos = BodyPos(k)
+            local d2 = kPos:DistToSqr(eye)
+
             if d2 < r2 then
-                best = math.max(best, 1 - math.sqrt(d2) / HEART_RADIUS)
+                local sameFloor = math.abs(kPos.z - eye.z) <= HEART_Z_TOLERANCE
+                if sameFloor or KillerSees(k, kPos, targetEye) then
+                    best = math.max(best, 1 - math.sqrt(d2) / HEART_RADIUS)
+                end
             end
         end
     end
