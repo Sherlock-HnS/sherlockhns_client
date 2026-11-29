@@ -207,6 +207,14 @@ local function BuildMatchTab(sheet)
     lockSkin:SetValue(GetGlobalBool("sherlockhns_lock_skin", true))
     function lockSkin:OnChange(val) SendConfig("LockSkinInMatch", val and 1 or 0) end
 
+    local hbCrouch = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
+    hbCrouch:Dock(TOP)
+    hbCrouch:DockMargin(0, 0, 0, 8)
+    hbCrouch:SetText("Heartbeat silencioso quando o killer está agachado")
+    hbCrouch:SetDark(true)
+    hbCrouch:SetValue(GetGlobalBool("sherlockhns_hb_crouch_silent", true))
+    function hbCrouch:OnChange(val) SendConfig("HeartbeatCrouchSilent", val and 1 or 0) end
+
     local occ = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
     occ:Dock(TOP)
     occ:DockMargin(0, 0, 0, 8)
