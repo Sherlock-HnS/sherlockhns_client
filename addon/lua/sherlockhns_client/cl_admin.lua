@@ -199,6 +199,14 @@ local function BuildMatchTab(sheet)
     ff:SetValue(GetGlobalBool("sherlockhns_friendly_fire", false))
     function ff:OnChange(val) SendConfig("FriendlyFire", val and 1 or 0) end
 
+    local lockSkin = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
+    lockSkin:Dock(TOP)
+    lockSkin:DockMargin(0, 0, 0, 8)
+    lockSkin:SetText("Bloquear troca de skin (Outfitter) durante a partida")
+    lockSkin:SetDark(true)
+    lockSkin:SetValue(GetGlobalBool("sherlockhns_lock_skin", true))
+    function lockSkin:OnChange(val) SendConfig("LockSkinInMatch", val and 1 or 0) end
+
     local occ = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
     occ:Dock(TOP)
     occ:DockMargin(0, 0, 0, 8)
