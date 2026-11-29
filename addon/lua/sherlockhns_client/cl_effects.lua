@@ -115,12 +115,34 @@ local hasSound = file.Exists("sound/" .. HEART_SOUND, "GAME")
 local intensity, targetIntensity = 0, 0
 local nextScan, nextBeat, lastBeat = 0, 0, -10
 
+-- Um único CSoundPatch: cada batida para a anterior antes de tocar, então o som
+-- nunca se sobrepõe (EmitSound em CHAN_STATIC abria uma nova instância por batida).
+local beatPatch, beatOwner
+
+local function StopBeat()
+    if beatPatch then beatPatch:Stop() end
+end
+
+local function PlayBeat(lp, volume, pitch)
+    if beatOwner ~= lp or not beatPatch then -- o LocalPlayer pode ser recriado
+        StopBeat()
+        beatPatch, beatOwner = CreateSound(lp, HEART_SOUND), lp
+    end
+    if not beatPatch then return end
+
+    beatPatch:Stop()
+    beatPatch:PlayEx(volume, pitch)
+end
+
 local function Scan(lp)
     local eye, best = lp:GetPos(), 0
     local r2 = HEART_RADIUS * HEART_RADIUS
 
+    local crouchSilent = GetGlobalBool("sherlockhns_hb_crouch_silent", true)
+
     for _, k in ipairs(team.GetPlayers(TEAM_KILLERS)) do
-        if k ~= lp and IsValid(k) and k:Alive() and k:GetObserverMode() == OBS_MODE_NONE then
+        if k ~= lp and IsValid(k) and k:Alive() and k:GetObserverMode() == OBS_MODE_NONE
+            and not (crouchSilent and k:Crouching()) then
             local d2 = BodyPos(k):DistToSqr(eye)
             if d2 < r2 then
                 best = math.max(best, 1 - math.sqrt(d2) / HEART_RADIUS)
@@ -148,7 +170,10 @@ hook.Add("Think", "SherlockHNS_Heartbeat", function()
     end
 
     intensity = Lerp(math.min(1, FrameTime() * 4), intensity, targetIntensity)
-    if intensity < 0.02 then return end
+    if intensity < 0.02 then
+        StopBeat()
+        return
+    end
 
     if now >= nextBeat then
         local bpm = Lerp(intensity, 65, 150)
@@ -156,8 +181,8 @@ hook.Add("Think", "SherlockHNS_Heartbeat", function()
         lastBeat = now
 
         if hasSound and IsValid(lp) then
-            lp:EmitSound(HEART_SOUND, 75, math.Round(Lerp(intensity, 90, 125)),
-                math.Clamp(0.25 + intensity * 0.75, 0, 1), CHAN_STATIC)
+            PlayBeat(lp, math.Clamp(0.25 + intensity * 0.75, 0, 1),
+                math.Round(Lerp(intensity, 90, 125)))
         end
     end
 end)
