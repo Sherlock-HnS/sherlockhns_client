@@ -599,7 +599,172 @@ local function BuildSpawnsTab(sheet)
     return pnl
 end
 
--- ===== Janela (abre com Q, estilo spawn menu) =====
+local UI = SherlockHNS.UI
+
+local frame
+local activeId
+local matCache = {}
+
+local function Icon(path)
+    if not path then return nil end
+    matCache[path] = matCache[path] or Material(path)
+    return matCache[path]
+end
+
+-- ===== Catálogo de páginas =====
+-- id        : chave salva em sherlockhns_admin_lasttab (mantém os nomes antigos)
+-- keys      : palavras extras para a busca
+-- visible() : opcional, esconde do menu
+local function BuildNav()
+    local S = SherlockHNS
+
+    local groups = {
+        {
+            title = "Partida",
+            items = {
+                {
+                    id = "Partida",
+                    label = "Controle da partida",
+                    icon = "icon16/clock.png",
+                    keys = "rodada tempo killers chat friendly fire cooldown force field voz heartbeat",
+                    build = function(p) return BuildMatchTab(p) end
+                },
+                {
+                    id = "Mutações",
+                    label = "Mutações",
+                    icon = "icon16/lightning.png",
+                    keys = "breu bhop infecção juggernaut rotation",
+                    build = function(p) return S.BuildMutationsTab(p) end
+                },
+                {
+                    id = "Mapas",
+                    label = "Mapas",
+                    icon = "icon16/map.png",
+                    keys = "votação rotação trocar mapa",
+                    build = function(p) return S.BuildMapsTab(p) end
+                },
+                {
+                    id = "Spawns",
+                    label = "Spawns e câmera",
+                    icon = "icon16/flag_blue.png",
+                    keys = "spawn killer runner câmera menu",
+                    build = function(p) return BuildSpawnsTab(p) end
+                },
+            },
+        },
+        {
+            title = "Comunicação",
+            items = {
+                {
+                    id = "Anúncio",
+                    label = "Anúncio",
+                    icon = "icon16/bell.png",
+                    keys = "aviso título",
+                    build = function(p) return S.BuildAnnounceTab(p) end
+                },
+                {
+                    id = "Enquete",
+                    label = "Enquete",
+                    icon = "icon16/chart_bar.png",
+                    keys = "votação pergunta",
+                    build = function(p) return S.BuildPollTab(p) end
+                },
+            },
+        },
+        {
+            title = "Jogadores",
+            items = {
+                {
+                    id = "Jogadores",
+                    label = "Jogadores online",
+                    icon = "icon16/user.png",
+                    keys = "reviver matar jail ir trazer killer",
+                    build = function(p) return S.BuildPlayersTab(p) end
+                },
+                {
+                    id = "Moderação",
+                    label = "Moderação",
+                    icon = "icon16/shield.png",
+                    keys = "ban warn kick nota histórico prova recentes",
+                    build = function(p) return S.BuildModerationTab(p) end
+                },
+                {
+                    id = "AFK",
+                    label = "AFK",
+                    icon = "icon16/user_delete.png",
+                    keys = "ausente votação isenção",
+                    build = function(p) return S.BuildAfkTab(p) end
+                },
+                {
+                    id = "Killers",
+                    label = "Killers e fila",
+                    icon = "icon16/user_red.png",
+                    keys = "fixar bloquear sorteio fila partner",
+                    build = function(p) return S.BuildKillersTab(p) end
+                },
+                {
+                    id = "Partner",
+                    label = "Partners e códigos",
+                    icon = "icon16/star.png",
+                    keys = "revives código vip limites",
+                    build = function(p) return S.BuildPartnerTab(p) end
+                },
+                {
+                    id = "Tags",
+                    label = "Tags",
+                    icon = "icon16/tag_blue.png",
+                    keys = "cargo cor prioridade chat",
+                    build = function(p) return S.BuildTagsTab(p) end
+                },
+            },
+        },
+        {
+            title = "Pills",
+            items = {
+                {
+                    id = "Pills (whitelist)",
+                    label = "Whitelist e ajustes",
+                    icon = "icon16/pill.png",
+                    keys = "velocidade compatibilização vida auditoria kill api habilidades",
+                    build = function(p, f) return BuildPillsRoot(p, f) end
+                },
+            },
+        },
+    }
+
+    -- Abas nativas do spawnmenu (Props, Veículos, Armas, Pills)
+    local create = { title = "Criar", items = {} }
+    for _, def in ipairs(S.Creation.Tabs) do
+        create.items[#create.items + 1] = {
+            id    = def.name,
+            label = def.pillBar and "Pills (spawn)" or def.name,
+            icon  = def.icon,
+            keys  = "spawn criar " .. def.name,
+            build = function(p) return S.BuildCreationTab(p, def) end,
+        }
+    end
+    groups[#groups + 1] = create
+
+    groups[#groups + 1] = {
+        title = "Servidor",
+        items = {
+            {
+                id = "Conteúdo",
+                label = "Regras e créditos",
+                icon = "icon16/book_edit.png",
+                keys = "menu texto",
+                build = function(p) return S.BuildContentTab(p) end,
+                visible = function() return LocalPlayer():IsSuperAdmin() end
+            },
+        },
+    }
+
+    for _, g in ipairs(groups) do
+        for _, it in ipairs(g.items) do it.group = g.title end
+    end
+    return groups
+end
+
 local function ClosePanel()
     SherlockHNS.Creation.Detach()
     if IsValid(frame) then frame:Remove() end
@@ -608,10 +773,11 @@ end
 
 local function OpenPanel()
     ClosePanel()
+    local C = UI.Colors
 
-    frame = SherlockHNS.UI.Create("DFrame")
-    frame:SetTitle("Sherlock HnS — Painel de teste")
-    SherlockHNS.UI.Window(frame, 1500, 900, 80)
+    frame = UI.Create("DFrame")
+    frame:SetTitle("Sherlock HnS — Painel de administração")
+    UI.Window(frame, 1500, 900, 80)
     frame:Center()
     frame:SetDraggable(false)
     frame:ShowCloseButton(false)
@@ -619,49 +785,193 @@ local function OpenPanel()
     frame:SetKeyboardInputEnabled(false) -- só liga quando um campo de texto ganha foco
     frame.hang = false
 
-    local sheet = SherlockHNS.UI.Create("DPropertySheet", frame)
-    sheet:Dock(FILL)
-
-    local tabs = {}
-    local function Add(name, panel, icon)
-        local item = sheet:AddSheet(name, panel, icon)
-        tabs[name] = item.Tab
+    local groups = BuildNav()
+    local byId = {}
+    for _, g in ipairs(groups) do
+        for _, it in ipairs(g.items) do byId[it.id] = it end
     end
 
-    Add("Partida", BuildMatchTab(sheet), "icon16/clock.png")
-    Add("Pills (whitelist)", BuildPillsRoot(sheet, frame), "icon16/pill.png")
-    Add("Spawns", BuildSpawnsTab(sheet), "icon16/flag_blue.png")
-    Add("Mapas", SherlockHNS.BuildMapsTab(sheet), "icon16/map.png")
-    Add("Jogadores", SherlockHNS.BuildPlayersTab(sheet), "icon16/user.png")
-    Add("Moderação", SherlockHNS.BuildModerationTab(sheet), "icon16/shield.png")
-    Add("Mutações", SherlockHNS.BuildMutationsTab(sheet), "icon16/lightning.png")
-    Add("Tags", SherlockHNS.BuildTagsTab(sheet), "icon16/tag_blue.png")
-    Add("Partner", SherlockHNS.BuildPartnerTab(sheet), "icon16/star.png")
-    Add("Killers", SherlockHNS.BuildKillersTab(sheet), "icon16/user_red.png")
-    Add("Enquete", SherlockHNS.BuildPollTab(sheet), "icon16/chart_bar.png")
-    Add("Anúncio", SherlockHNS.BuildAnnounceTab(sheet), "icon16/bell.png")
-    Add("AFK", SherlockHNS.BuildAfkTab(sheet), "icon16/user_delete.png")
-    Add("Conteúdo", SherlockHNS.BuildContentTab(sheet), "icon16/book_edit.png")
+    -- ===== Sidebar =====
+    local side = UI.Create("DPanel", frame)
+    side:Dock(LEFT)
+    side:SetWide(220)
+    side:DockMargin(0, 0, 6, 0)
+    side.Paint = function(_, w, h) draw.RoundedBox(6, 0, 0, w, h, C.surface) end
+    side:DockPadding(6, 6, 6, 6)
 
-    for _, def in ipairs(SherlockHNS.Creation.Tabs) do
-        Add(def.name, SherlockHNS.BuildCreationTab(sheet, def), def.icon)
-    end
+    -- status da rodada (sempre visível)
+    local status = UI.Create("DLabel", side)
+    status:Dock(TOP)
+    status:SetTall(54)
+    status:SetWrap(true)
+    status:SetContentAlignment(7)
+    function status:Think()
+        local state = GetGlobalInt("sherlockhns_state", ROUND_WAITING)
+        local endAt = GetGlobalFloat("sherlockhns_state_end", 0)
+        local alive = 0
+        for _, p in ipairs(team.GetPlayers(TEAM_HIDERS)) do
+            if p:Alive() then alive = alive + 1 end
+        end
 
-    -- restaura a última aba usada
-    if tabs[lastTab] then
-        sheet:SetActiveTab(tabs[lastTab])
-    end
-
-    -- guarda sempre que trocar de aba (definido depois do restauro para não sobrescrever à toa)
-    sheet.OnActiveTabChanged = function(_, _, newTab)
-        for name, tab in pairs(tabs) do
-            if tab == newTab then
-                lastTab = name
-                RunConsoleCommand("sherlockhns_admin_lasttab", name)
-                break
-            end
+        local t = SherlockHNS.StateNames[state] or "?"
+        if endAt > 0 then t = t .. " (" .. math.max(0, math.ceil(endAt - CurTime())) .. "s)" end
+        local txt = ("%s\n%s\n%d jogadores | %d runners vivos"):format(t, game.GetMap(), player.GetCount(), alive)
+        if txt ~= self.txt then
+            self.txt = txt
+            self:SetText(txt)
         end
     end
+
+    -- ações rápidas (fixas embaixo)
+    local quick = UI.Create("DPanel", side)
+    quick:Dock(BOTTOM)
+    quick:SetTall(104)
+    quick:DockMargin(0, 6, 0, 0)
+    quick.Paint = nil
+
+    local auto = UI.Create("DCheckBoxLabel", quick)
+    auto:Dock(BOTTOM)
+    auto:DockMargin(2, 6, 0, 0)
+    auto:SetText("Partida automática")
+    auto:SetDark(true)
+    auto:SetValue(GetGlobalBool("sherlockhns_auto", true))
+    function auto:OnChange(val) SendConfig("AutoMatch", val and 1 or 0) end
+
+    local function QBtn(text, action)
+        local b = UI.Create("DButton", quick)
+        b:Dock(BOTTOM)
+        b:DockMargin(0, 4, 0, 0)
+        b:SetTall(28)
+        b:SetText(text)
+        b.DoClick = function() SendAction(action) end
+    end
+    QBtn("Cancelar rodada", "cancel")
+    QBtn("Iniciar rodada", "start")
+
+    -- busca
+    local search = UI.Create("DTextEntry", side)
+    search:Dock(TOP)
+    search:DockMargin(0, 6, 0, 6)
+    search:SetTall(26)
+    search:SetPlaceholderText("Buscar página...")
+    search:SetUpdateOnType(true)
+
+    local nav = UI.Create("DScrollPanel", side)
+    nav:Dock(FILL)
+
+    -- ===== Conteúdo =====
+    local content = UI.Create("DPanel", frame)
+    content:Dock(FILL)
+    content.Paint = nil
+
+    local title = UI.Create("DLabel", content)
+    title:Dock(TOP)
+    title:SetTall(26)
+    title:DockMargin(4, 0, 0, 4)
+    title:SetFont(UI.Font(20, 700))
+
+    local pages, current = {}, nil
+
+    local function Show(item)
+        if not item then return end
+        if IsValid(current) then current:SetVisible(false) end
+
+        local page = pages[item.id]
+        if not IsValid(page) then
+            page = item.build(content, frame) -- páginas só são criadas na primeira visita
+            if not IsValid(page) then return end
+            page:SetParent(content)
+            page:Dock(FILL)
+            pages[item.id] = page
+
+            -- os dados do servidor podem ter chegado antes de a página existir
+            if frame.Refresh then frame:Refresh() end
+            if frame.RefreshHealth then frame:RefreshHealth() end
+        end
+
+        page:SetVisible(true)
+        current, activeId = page, item.id
+        title:SetText(item.group .. "  ›  " .. item.label)
+
+        if item.id ~= GetConVar("sherlockhns_admin_lasttab"):GetString() then
+            RunConsoleCommand("sherlockhns_admin_lasttab", item.id)
+        end
+    end
+
+    -- ===== Lista de navegação (com filtro) =====
+    local function Matches(it, q)
+        if q == "" then return true end
+        local hay = string.lower(it.label .. " " .. it.group .. " " .. (it.keys or ""))
+        return string.find(hay, q, 1, true) ~= nil
+    end
+
+    local function Rebuild()
+        nav:Clear()
+        local q = string.lower(string.Trim(search:GetValue() or ""))
+        local first
+
+        for _, g in ipairs(groups) do
+            local shown = {}
+            for _, it in ipairs(g.items) do
+                if (not it.visible or it.visible()) and Matches(it, q) then shown[#shown + 1] = it end
+            end
+
+            if #shown > 0 then
+                local head = UI.Create("DLabel", nav)
+                head:Dock(TOP)
+                head:DockMargin(6, 10, 0, 2)
+                head:SetTall(16)
+                head:SetFont("DermaDefaultBold")
+                head:SetTextColor(C.muted)
+                head:SetText(string.upper(g.title))
+
+                for _, it in ipairs(shown) do
+                    first = first or it
+                    local mat = Icon(it.icon)
+
+                    local b = UI.Create("DButton", nav)
+                    b:Dock(TOP)
+                    b:DockMargin(0, 1, 4, 0)
+                    b:SetTall(30)
+                    b:SetText("")
+                    b.DoClick = function() Show(it) end
+                    b.Paint = function(self, w, h)
+                        local on = activeId == it.id
+                        if on then
+                            draw.RoundedBox(4, 0, 0, w, h, C.raised)
+                            surface.SetDrawColor(C.accent)
+                            surface.DrawRect(0, 4, 3, h - 8)
+                        elseif self:IsHovered() then
+                            draw.RoundedBox(4, 0, 0, w, h, C.border)
+                        end
+                        if mat then
+                            surface.SetDrawColor(255, 255, 255, 255)
+                            surface.SetMaterial(mat)
+                            surface.DrawTexturedRect(10, (h - 16) / 2, 16, 16)
+                        end
+                        local f = UI.Font(16)
+                        draw.SimpleText(UI.Fit(it.label, f, w - 40), f, 34, h / 2,
+                            on and color_white or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                        return true
+                    end
+                end
+            end
+        end
+        return first
+    end
+
+    search.OnValueChange = function() Rebuild() end
+    search.OnEnter = function()
+        local first = Rebuild()
+        if first then Show(first) end
+    end
+
+    Rebuild()
+
+    -- abre a última página usada (ids antigos continuam valendo)
+    local last = byId[GetConVar("sherlockhns_admin_lasttab"):GetString()]
+    if last and last.visible and not last.visible() then last = nil end
+    Show(last or byId["Partida"])
 
     net.Start("sherlockhns_admin_request")
     net.SendToServer()
