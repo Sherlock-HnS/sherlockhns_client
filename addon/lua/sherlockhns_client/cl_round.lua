@@ -11,10 +11,12 @@ local COL_BG   = Color(15, 15, 20, 225)
 
 -- Bundled Help Me font. Linux resolves custom fonts by the filename.
 local TIMER_FAMILY = system.IsLinux() and "helpme" or "Help Me"
-local timerFont
+local timerFont, fractionFont, stateFont
 local function RefreshTimerFont()
     local scale = math.min(ScrW() / 1920, ScrH() / 1080)
-    timerFont = UI.FontPixels(math.max(1, math.Round(32 * scale)), 500, TIMER_FAMILY)
+    timerFont = UI.FontPixels(math.max(1, math.Round(54 * scale)), 500, TIMER_FAMILY)
+    fractionFont = UI.FontPixels(math.max(1, math.Round(25 * scale)), 500, TIMER_FAMILY)
+    stateFont = UI.FontPixels(math.max(1, math.Round(21 * scale)), 500, TIMER_FAMILY)
 end
 RefreshTimerFont()
 hook.Add("OnScreenSizeChanged", "SherlockHnS_TimerFont", RefreshTimerFont)
@@ -76,20 +78,31 @@ hook.Add("HUDPaint", "SherlockHnS_RoundHUD", function()
     local cx       = ScrW() / 2
     local y        = UI.HUDY("round")
     local w        = math.min(U(300), ScrW() - 32)
-    local h        = hasTimer and U(70) or U(40)
+    local h        = hasTimer and U(102) or U(46)
     local x        = cx - w / 2
 
     Pill(x, y, w, h, warn and COL_WARN or accent)
 
-    local fLabel = UI.Font(hasTimer and 14 or 18, 800)
+    local fLabel = stateFont
     draw.SimpleText(UI.Fit(label, fLabel, w - U(24)), fLabel, cx,
         hasTimer and (y + U(8)) or (y + h / 2), accent,
         TEXT_ALIGN_CENTER, hasTimer and TEXT_ALIGN_TOP or TEXT_ALIGN_CENTER)
 
     if hasTimer then
-        local secs = math.ceil(left)
-        draw.SimpleText(string.format("%d:%02d", math.floor(secs / 60), secs % 60),
-            timerFont, cx, y + U(22), timeCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+        -- One integer count avoids mismatched seconds/fractions at rollovers.
+        local ticks = math.max(0, math.floor(left * 100 + 0.000001))
+        local secs = math.floor(ticks / 100)
+        local main = string.format("%02d:%02d", math.floor(secs / 60), secs % 60)
+        local fraction = string.format(".%02d", ticks % 100)
+        surface.SetFont(timerFont)
+        local mainW, mainH = surface.GetTextSize(main)
+        surface.SetFont(fractionFont)
+        local smallW, smallH = surface.GetTextSize(fraction)
+        local tx = cx - (mainW + U(4) + smallW) / 2
+        local ty = y + U(30)
+        draw.SimpleText(main, timerFont, tx, ty, timeCol, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        draw.SimpleText(fraction, fractionFont, tx + mainW + U(4), ty + mainH - smallH - U(4),
+            timeCol, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
 
         -- barra de progresso (esvazia conforme o tempo passa)
         local bx, by, bw, bh = x + U(14), y + h - U(10), w - U(28), U(4)
@@ -140,3 +153,4 @@ hook.Add("HUDPaint", "SherlockHnS_RoundHUD", function()
         end
     end
 end)
+
