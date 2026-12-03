@@ -125,10 +125,16 @@ hook.Add('OnScreenSizeChanged', 'HNS_UI_Viewport', function()
         end
     end
 end)
+-- Medidas padrão de botões e espaçamentos (unidades do painel admin, em px).
+UI.Metrics = { button = 30, compact = 90, wide = 140, pad = 10, gap = 6, header = 32 }
+-- Menu do jogador: unidades lógicas, passam por ui.U()
+UI.MenuMetrics = { button = 40, row = 44, side = 116, gap = 6, scrollbar = 16, header = 40, pad = 12 }
+local M, MM = UI.Metrics, UI.MenuMetrics
+
 -- Explicit flow containers preserve creation order and grow vertically when actions wrap.
 function UI.Flow(panel, height)
     panel.PerformLayout = function(self, width)
-        local x, y, rowHeight = 0, 0, height or 32
+        local x, y, rowHeight = 0, 0, height or M.button
         for _, child in ipairs(self:GetChildren()) do
             if child:IsVisible() then
                 child.HNSFlowWidth = child.HNSFlowWidth or child:GetWide()
@@ -289,6 +295,169 @@ function UI.Create(class, parent, name)
         end)
     end
     return panel
+end
+
+-- ===== Componentes do painel admin e do menu =====
+
+-- Largura padrão: compacta ou normal, crescendo em passos de 10 se o texto não couber
+function UI.ButtonWidth(text, font, minimum)
+    surface.SetFont(font)
+    return math.max(minimum or M.wide, math.ceil((surface.GetTextSize(text) + M.pad * 2) / 10) * 10)
+end
+
+-- Botão de uma linha de ações (UI.Row). width = largura mínima (padrão: M.wide)
+function UI.Button(parent, text, onClick, width)
+    local b = UI.Create('DButton', parent)
+    b:Dock(LEFT)
+    b:DockMargin(0, 0, M.gap, 0)
+    b:SetSize(UI.ButtonWidth(text, UI.Font(16), width), M.button)
+    b:SetText(text)
+    if onClick then b.DoClick = onClick end
+    return b
+end
+
+-- Botão que ocupa a largura toda (dock TOP por padrão)
+function UI.BlockButton(parent, text, onClick, dock)
+    local b = UI.Create('DButton', parent)
+    dock = dock or TOP
+    b:Dock(dock)
+    b:DockMargin(0, dock == BOTTOM and M.gap or 0, 0, dock == TOP and M.gap or 0)
+    b:SetTall(M.button)
+    b:SetText(text)
+    if onClick then b.DoClick = onClick end
+    return b
+end
+
+-- Linha de ações com quebra automática
+function UI.Row(parent, dock)
+    local r = UI.Create('DPanel', parent)
+    UI.Flow(r)
+    dock = dock or BOTTOM
+    r:Dock(dock)
+    r:DockMargin(0, dock == BOTTOM and M.gap or 0, 0, dock == TOP and M.gap or 0)
+    r:SetTall(M.button)
+    r:SetPaintBackground(false)
+    return r
+end
+
+-- Título fixo (não recolhível)
+function UI.Heading(parent, text)
+    local l = UI.Create('DLabel', parent)
+    l:Dock(TOP)
+    l:DockMargin(0, M.gap, 0, M.gap)
+    l:SetTall(20)
+    l:SetFont(UI.Font(16, 700))
+    l:SetTextColor(C.accent)
+    l:SetText(text)
+    return l
+end
+
+-- Altura ocupada pelos filhos visíveis de um painel
+function UI.ContentHeight(panel)
+    local height = 0
+    for _, child in ipairs(panel:GetChildren()) do
+        if child:IsVisible() then
+            local _, y = child:GetPos()
+            local _, _, _, bottom = child:GetDockMargin()
+            height = math.max(height, y + child:GetTall() + bottom)
+        end
+    end
+    return height
+end
+
+-- Seção recolhível; o estado aberto/fechado fica salvo em cookie.
+-- ui = nil no painel admin; no menu do jogador, a tabela { U, F, accent, dim }.
+-- Retorna o corpo (crie os controles dentro dele) e o painel da seção.
+function UI.Section(parent, key, title, defaultOpen, ui)
+    local headerHeight = ui and ui.U(MM.header) or M.header
+    local gap = ui and ui.U(MM.gap) or M.gap
+    local pad = ui and ui.U(MM.pad) or M.pad
+    local cookieName = 'hns_ui_section_' .. key
+    local open = cookie.GetNumber(cookieName, defaultOpen == false and 0 or 1) == 1
+
+    local box = UI.Create('DPanel', parent)
+    box:Dock(TOP)
+    box:DockMargin(0, 0, 0, gap)
+    box:SetTall(headerHeight)
+    box:SetPaintBackground(false)
+
+    local head = UI.Create('DButton', box)
+    head:Dock(TOP)
+    head:DockMargin(0, 0, ui and ui.U(MM.scrollbar) or 0, 0)
+    head:SetTall(headerHeight)
+    head:SetText('')
+    head.Paint = function(self, w, h)
+        draw.RoundedBox(4, 0, 0, w, h, self:IsHovered() and C.raised or C.surface)
+        surface.SetDrawColor(C.accent); surface.DrawRect(0, 0, 3, h)
+        local font = ui and ui.F(17) or UI.Font(16, 700)
+        draw.SimpleText(UI.Fit(title, font, w - pad * 2 - 24), font, pad + 3, h / 2, C.text,
+            TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        draw.SimpleText(open and '–' or '+', font, w - pad, h / 2, C.accent, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+        return true
+    end
+
+    local body = UI.Create('DPanel', box)
+    body:Dock(TOP)
+    body:DockPadding(pad, gap, ui and 0 or pad, 0)
+    body:SetPaintBackground(false)
+    body:SetTall(0)
+    body:SetVisible(open)
+
+    head.DoClick = function()
+        open = not open
+        cookie.Set(cookieName, open and '1' or '0')
+        body:SetVisible(open)
+        box:InvalidateLayout()
+    end
+
+    -- a altura acompanha o conteúdo (textos com quebra, listas, linhas de botões)
+    function box:Think()
+        local wanted = headerHeight
+        if open then
+            local bodyHeight = UI.ContentHeight(body) + gap
+            if body:GetTall() ~= bodyHeight then body:SetTall(bodyHeight) end
+            wanted = wanted + bodyHeight
+        end
+        if self:GetTall() == wanted then return end
+        self:SetTall(wanted)
+        local canvas = self:GetParent()
+        if IsValid(canvas) then
+            canvas:InvalidateLayout()
+            if IsValid(canvas:GetParent()) then canvas:GetParent():InvalidateLayout() end
+        end
+    end
+
+    return body, box
+end
+
+-- Sub-abas lembradas entre aberturas do painel e reinícios do jogo.
+-- Chame depois de todos os AddSheet.
+function UI.RememberSheet(sheet, key)
+    local cookieName = 'hns_ui_tab_' .. key
+    local saved = cookie.GetString(cookieName, '')
+    for _, item in ipairs(sheet:GetItems()) do
+        if item.Name == saved then sheet:SetActiveTab(item.Tab); break end
+    end
+
+    local previous = sheet.OnActiveTabChanged
+    sheet.OnActiveTabChanged = function(self, old, new)
+        if previous then previous(self, old, new) end
+        for _, item in ipairs(self:GetItems()) do
+            if item.Tab == new then cookie.Set(cookieName, item.Name) end
+        end
+    end
+end
+
+-- Botão de largura total do menu do jogador
+function UI.MenuButton(parent, ui, text, onClick)
+    local b = UI.Create('DButton', parent)
+    b:Dock(TOP)
+    b:DockMargin(0, 0, ui.U(MM.scrollbar), ui.U(MM.gap))
+    b:SetTall(ui.U(MM.button))
+    b:SetFont(ui.F(17))
+    b:SetText(text)
+    if onClick then b.DoClick = onClick end
+    return b
 end
 
 -- HUD lanes: round 0-100; announcements 110-180; poll 190-230;

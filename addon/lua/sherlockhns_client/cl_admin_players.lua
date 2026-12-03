@@ -29,12 +29,7 @@ function SherlockHNS.BuildPlayersTab(sheet)
     pnl:DockPadding(6, 6, 6, 6)
 
     -- Linha de botões (mais embaixo)
-    local bottom = SherlockHNS.UI.Create("DPanel", pnl)
-    SherlockHNS.UI.Flow(bottom)
-    bottom:Dock(BOTTOM)
-    bottom:DockMargin(0, 6, 0, 0)
-    bottom:SetTall(28)
-    bottom:SetPaintBackground(false)
+    local bottom = SherlockHNS.UI.Row(pnl)
 
     -- Duração do jail
     local secs = SherlockHNS.UI.Create("DNumSlider", pnl)
@@ -96,11 +91,7 @@ function SherlockHNS.BuildPlayersTab(sheet)
     end
 
     local function Btn(text, fn)
-        local b = SherlockHNS.UI.Create("DButton", bottom)
-        b:Dock(LEFT)
-        b:DockMargin(0, 0, 6, 0)
-        b:SetWide(110)
-        b:SetText(text)
+        local b = SherlockHNS.UI.Button(bottom, text, nil, SherlockHNS.UI.Metrics.compact)
         b.DoClick = function()
             for _, p in ipairs(Selected()) do fn(p) end
         end

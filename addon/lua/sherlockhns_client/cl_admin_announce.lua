@@ -30,19 +30,10 @@ function SherlockHNS.BuildAnnounceTab(sheet)
     dur:SetDecimals(0)
     dur:SetValue(A.DefaultDuration)
 
-    local row = SherlockHNS.UI.Create("DPanel", pnl)
-    SherlockHNS.UI.Flow(row)
-    row:Dock(TOP)
-    row:SetTall(28)
-    row:SetPaintBackground(false)
+    local row = SherlockHNS.UI.Row(pnl, TOP)
 
     local function Btn(text, fn)
-        local b = SherlockHNS.UI.Create("DButton", row)
-        b:Dock(LEFT)
-        b:DockMargin(0, 0, 6, 0)
-        b:SetWide(150)
-        b:SetText(text)
-        b.DoClick = fn
+        SherlockHNS.UI.Button(row, text, fn)
     end
 
     Btn("Enviar anúncio", function()

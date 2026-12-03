@@ -6,15 +6,22 @@ SherlockHNS.Keys = SherlockHNS.Keys or {}
 local K = SherlockHNS.Keys
 
 K.List = {
-    { id = "menu",          label = "Abrir / fechar o menu",                             default = KEY_F2 },
-    { id = "party_accept",  label = "Aceitar convite de party",                          default = KEY_F3 },
-    { id = "party_decline", label = "Recusar convite de party",                          default = KEY_F4 },
-    { id = "afk_yes",       label = "Votação de killer AFK: eu quero",                   default = KEY_F6 },
-    { id = "afk_no",        label = "Votação de killer AFK: não quero",                  default = KEY_F7 },
-    { id = "afk_self",      label = "Ficar AFK (ir para o menu)",                        default = 0 }, -- sem tecla por padrão
-    { id = "poll",          label = "Enquete: segurar para liberar o mouse",             default = KEY_G, hold = true },
-    { id = "modfile",       label = "Admin: abrir ficha do jogador (mira / espectando)", default = KEY_R },
-    { id = "outfits",       label = "Abrir Outfits",                                     default = KEY_C },
+    { id = "menu", group = "menu",          label = "Abrir / fechar o menu",                             default = KEY_F2 },
+    { id = "party_accept", group = "party",  label = "Aceitar convite de party",                          default = KEY_F3 },
+    { id = "party_decline", group = "party", label = "Recusar convite de party",                          default = KEY_F4 },
+    { id = "afk_yes", group = "votes",       label = "Votação de killer AFK: eu quero",                   default = KEY_F6 },
+    { id = "afk_no", group = "votes",        label = "Votação de killer AFK: não quero",                  default = KEY_F7 },
+    { id = "afk_self", group = "votes",      label = "Ficar AFK (ir para o menu)",                        default = 0 }, -- sem tecla por padrão
+    { id = "poll", group = "votes",          label = "Enquete: segurar para liberar o mouse",             default = KEY_G, hold = true },
+    { id = "modfile", group = "admin",       label = "Admin: abrir ficha do jogador (mira / espectando)", default = KEY_R },
+    { id = "outfits", group = "menu",       label = "Abrir Outfits",                                     default = KEY_C },
+}
+
+K.Groups = {
+    { id = "menu",  title = "Menu e outfits" },
+    { id = "party", title = "Party" },
+    { id = "votes", title = "Votações e AFK" },
+    { id = "admin", title = "Administração" },
 }
 
 K.ById, K.cv, K.Binders = {}, {}, setmetatable({}, { __mode = "k" })
@@ -124,21 +131,31 @@ function K.BuildPanel(scroll, ui)
     hint:SetText("Clique no botão da tecla e aperte a nova. ESC cancela. Se uma tecla já estiver em uso, " ..
         "a outra ação fica sem tecla.")
 
-    for _, def in ipairs(K.List) do
-        local row = SherlockHNS.UI.Create("DPanel", scroll)
+    local MM = SherlockHNS.UI.MenuMetrics
+    local bodies, ordered = {}, {}
+    for _, g in ipairs(K.Groups) do
+        bodies[g.id] = SherlockHNS.UI.Section(scroll, "menu/keys/" .. g.id, g.title, g.id ~= "admin", ui)
+        for _, def in ipairs(K.List) do
+            if def.group == g.id then ordered[#ordered + 1] = def end
+        end
+    end
+
+    for _, def in ipairs(ordered) do
+        local row = SherlockHNS.UI.Create("DPanel", bodies[def.group])
         row:Dock(TOP)
-        row:SetTall(UU(44))
-        row:DockMargin(0, 0, UU(16), UU(6))
+        row:SetTall(UU(MM.row))
+        row:DockMargin(0, 0, UU(MM.scrollbar), UU(MM.gap))
 
         function row:Paint(w, h)
             draw.RoundedBox(6, 0, 0, w, h, Color(255, 255, 255, 10))
-            draw.SimpleText(def.label, F(18), UU(14), h / 2, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+            draw.SimpleText(SherlockHNS.UI.Fit(def.label, F(18), w - UU(410)), F(18), UU(14), h / 2, color_white,
+                TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
         end
 
         local reset = SherlockHNS.UI.Create("DButton", row)
         reset:Dock(RIGHT)
         reset:DockMargin(UU(6), UU(6), UU(6), UU(6))
-        reset:SetWide(UU(100))
+        reset:SetWide(UU(MM.side))
         reset:SetFont(F(16))
         reset:SetText("Padrão")
         reset.DoClick = function() K.Set(def.id, def.default) end
@@ -146,7 +163,7 @@ function K.BuildPanel(scroll, ui)
         local clear = SherlockHNS.UI.Create("DButton", row)
         clear:Dock(RIGHT)
         clear:DockMargin(UU(6), UU(6), 0, UU(6))
-        clear:SetWide(UU(90))
+        clear:SetWide(UU(MM.side))
         clear:SetFont(F(16))
         clear:SetText("Limpar")
         clear.DoClick = function() K.Set(def.id, 0) end
@@ -154,7 +171,7 @@ function K.BuildPanel(scroll, ui)
         local b = SherlockHNS.UI.Create("DBinder", row)
         b:Dock(RIGHT)
         b:DockMargin(UU(6), UU(6), 0, UU(6))
-        b:SetWide(UU(160))
+        b:SetWide(UU(140))
         b:SetFont(F(16))
         K.Binders[b] = true
 
@@ -185,11 +202,5 @@ function K.BuildPanel(scroll, ui)
         end
     end
 
-    local all = SherlockHNS.UI.Create("DButton", scroll)
-    all:Dock(TOP)
-    all:DockMargin(0, UU(10), UU(16), 0)
-    all:SetTall(UU(40))
-    all:SetFont(F(17))
-    all:SetText("Restaurar todas as teclas padrão")
-    all.DoClick = K.ResetAll
+    SherlockHNS.UI.MenuButton(scroll, ui, "Restaurar todas as teclas padrão", K.ResetAll)
 end

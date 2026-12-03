@@ -91,24 +91,14 @@ function SherlockHNS.BuildCreationTab(sheet, def)
 
     -- barra extra só da aba Pills
     if def.pillBar then
-        local bar = SherlockHNS.UI.Create("DPanel", holder)
-        SherlockHNS.UI.Flow(bar)
-        bar:Dock(TOP)
-        bar:SetTall(32)
-        bar:DockMargin(0, 0, 0, 4)
-        bar:SetPaintBackground(false)
+        local bar = SherlockHNS.UI.Row(holder, TOP)
 
-        local function Btn(text, wide, cmd)
-            local b = SherlockHNS.UI.Create("DButton", bar)
-            b:Dock(LEFT)
-            b:DockMargin(0, 0, 6, 0)
-            b:SetWide(wide)
-            b:SetText(text)
-            b.DoClick = function() RunConsoleCommand(cmd) end
+        local function Btn(text, cmd)
+            SherlockHNS.UI.Button(bar, text, function() RunConsoleCommand(cmd) end)
         end
 
-        Btn("Remover pill", 150, "hns_pill_remove")
-        Btn("Voltar a runner", 150, "hns_runner")
+        Btn("Remover pill", "hns_pill_remove")
+        Btn("Voltar a runner", "hns_runner")
     end
 
     local body = SherlockHNS.UI.Create("DPanel", holder)

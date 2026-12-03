@@ -257,18 +257,15 @@ function P.BuildTab(parent, ui)
     local scroll = SherlockHNS.UI.Create("DScrollPanel", parent)
     scroll:Dock(FILL)
 
-    local function Section(text)
-        local l = SherlockHNS.UI.Create("DLabel", scroll)
-        l:Dock(TOP)
-        l:DockMargin(0, UU(14), 0, UU(6))
-        l:SetTall(UU(24))
-        l:SetFont(F(16))
-        l:SetTextColor(ui.accent)
-        l:SetText(text)
+    local MM = SherlockHNS.UI.MenuMetrics
+    local target = scroll -- seção que recebe os próximos controles
+
+    local function Section(key, title, open)
+        target = SherlockHNS.UI.Section(scroll, "menu/party/" .. key, title, open, ui)
     end
 
     local function Info(text)
-        local l = SherlockHNS.UI.Create("DLabel", scroll)
+        local l = SherlockHNS.UI.Create("DLabel", target)
         l:Dock(TOP)
         l:DockMargin(0, 0, 0, UU(6))
         l:SetTall(UU(26))
@@ -278,24 +275,18 @@ function P.BuildTab(parent, ui)
     end
 
     local function Btn(text, fn)
-        local b = SherlockHNS.UI.Create("DButton", scroll)
-        b:Dock(TOP)
-        b:DockMargin(0, 0, UU(16), UU(6))
-        b:SetTall(UU(42))
-        b:SetFont(F(18))
-        b:SetText(text)
-        b.DoClick = fn
+        SherlockHNS.UI.MenuButton(target, ui, text, fn)
     end
 
     -- leftFn() -> texto, estado (opcional), cor do estado
     -- buttons = { { label, fn, enabled } }  (o primeiro fica mais à direita)
     local function Row(leftFn, buttons)
-        local row = SherlockHNS.UI.Create("DPanel", scroll)
+        local row = SherlockHNS.UI.Create("DPanel", target)
         row:Dock(TOP)
-        row:SetTall(UU(44))
-        row:DockMargin(0, 0, UU(16), UU(6))
+        row:SetTall(UU(MM.row))
+        row:DockMargin(0, 0, UU(MM.scrollbar), UU(MM.gap))
 
-        local bw = UU(116)
+        local bw = UU(MM.side)
         for _, def in ipairs(buttons or {}) do
             local b = SherlockHNS.UI.Create("DButton", row)
             b:Dock(RIGHT)
@@ -321,16 +312,17 @@ function P.BuildTab(parent, ui)
 
     local function Rebuild()
         scroll:Clear()
+        target = scroll
         local id = P.GetId(lp)
 
         if id == 0 then
-            Section("Sua party")
+            Section("own", "Sua party", true)
             Info("Você não está em uma party.")
             Btn("Criar party pública", function() P.Create(true) end)
             Btn("Criar party privada", function() P.Create(false) end)
 
             if #toasts > 0 then
-                Section("Convites recebidos")
+                Section("invites", "Convites recebidos", true)
                 for _, t in ipairs(toasts) do
                     Row(function() return t.name, t.public and "pública" or "privada" end, {
                         { "Aceitar", function() P.AcceptInvite(t) end },
@@ -339,7 +331,7 @@ function P.BuildTab(parent, ui)
                 end
             end
 
-            Section("Parties públicas")
+            Section("public", "Parties públicas", true)
             local list = P.PublicParties()
             if #list == 0 then Info("Nenhuma party pública no momento.") end
             for _, e in ipairs(list) do
@@ -356,9 +348,9 @@ function P.BuildTab(parent, ui)
         local public    = lp:GetNWBool("hns_party_public", false)
         local full      = #members >= P.MaxMembers
 
-        Section(("Party de %s  -  %d/%d  -  %s"):format(
+        Section("members", ("Party de %s  -  %d/%d  -  %s"):format(
             IsValid(leader) and leader:Nick() or "?", #members, P.MaxMembers,
-            public and "pública" or "privada"))
+            public and "pública" or "privada"), true)
 
         for _, m in ipairs(members) do
             Row(function()
@@ -374,7 +366,7 @@ function P.BuildTab(parent, ui)
             end)
         end
 
-        Section("Convidar jogadores")
+        Section("invite", "Convidar jogadores", true)
         if iAmLeader or public then
             local any = false
             local players = player.GetAll()
@@ -392,7 +384,7 @@ function P.BuildTab(parent, ui)
             Info("Em party privada só o líder convida.")
         end
 
-        Section("")
+        target = scroll -- sair fica sempre visível, fora das seções
         Btn("Sair da party", function() P.Leave() end)
     end
 

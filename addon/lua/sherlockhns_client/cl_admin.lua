@@ -143,16 +143,56 @@ local function SelectedNames(list)
 end
 
 -- ===== Aba: Partida =====
-local function BuildMatchTab(sheet)
-    local pnl = SherlockHNS.UI.Form(sheet)
-    pnl.Paint = nil
-    pnl:DockPadding(10, 10, 10, 10)
+local function AddCheck(parent, text, value, onChange)
+    local c = SherlockHNS.UI.Create("DCheckBoxLabel", parent)
+    c:Dock(TOP)
+    c:DockMargin(0, 0, 0, SherlockHNS.UI.Metrics.gap)
+    c:SetText(text)
+    c:SetDark(true)
+    c:SetValue(value)
+    -- definido depois do SetValue para não enviar na abertura
+    function c:OnChange(val)
+        SendConfig(onChange.key, val and 1 or 0)
+        if onChange.after then onChange.after(val) end
+    end
+    return c
+end
 
-    local status = SherlockHNS.UI.Create("DLabel", pnl)
+local function AddSlider(parent, s, value)
+    local sl = SherlockHNS.UI.Create("DNumSlider", parent)
+    sl:Dock(TOP)
+    sl:DockMargin(0, 0, 0, SherlockHNS.UI.Metrics.gap)
+    sl:SetText(s.label)
+    sl:SetDark(true)
+    sl:SetMin(s.min)
+    sl:SetMax(s.max)
+    sl:SetDecimals(0)
+    sl:SetValue(value)
+    -- definido depois do SetValue para não disparar envio na abertura
+    sl.OnValueChanged = function(_, v)
+        timer.Create("sherlockhns_slider_" .. s.key, 0.4, 1, function() SendConfig(s.key, v) end)
+    end
+    return sl
+end
+
+local function ConfigValue(s)
+    return GetGlobalInt("sherlockhns_cfg_" .. s.key, s.default)
+end
+
+local function BuildMatchTab(sheet)
+    local UI = SherlockHNS.UI
+    local M = UI.Metrics
+
+    local pnl = UI.Create("DPanel", sheet)
+    pnl:SetPaintBackground(false)
+    pnl:DockPadding(M.pad, M.pad, M.pad, M.pad)
+
+    -- estado e ações ficam sempre visíveis, acima das seções
+    local status = UI.Create("DLabel", pnl)
     status:Dock(TOP)
-    status:SetTall(24)
-    status:SetFont("DermaDefaultBold")
-    status:SetDark(true)
+    status:DockMargin(0, 0, 0, M.gap)
+    status:SetTall(22)
+    status:SetFont(UI.Font(16, 700))
     function status:Think()
         local state = GetGlobalInt("sherlockhns_state", ROUND_WAITING)
         local endAt = GetGlobalFloat("sherlockhns_state_end", 0)
@@ -163,223 +203,87 @@ local function BuildMatchTab(sheet)
         self:SetText(txt)
     end
 
-    local auto = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
-    auto:Dock(TOP)
-    auto:DockMargin(0, 8, 0, 8)
-    auto:SetText("Partida automática")
-    auto:SetDark(true)
-    auto:SetValue(GetGlobalBool("sherlockhns_auto", true))
-    function auto:OnChange(val)
-        SendConfig("AutoMatch", val and 1 or 0)
+    local row = UI.Row(pnl, TOP)
+    row:DockMargin(0, 0, 0, M.pad)
+    for _, def in ipairs({
+        { "Iniciar rodada", "start" }, { "Iniciar sem killer", "startnokiller" },
+        { "Cancelar rodada", "cancel" }, { "Resetar último killer", "clearlast" },
+    }) do
+        UI.Button(row, def[1], function() SendAction(def[2]) end)
     end
 
-    local sep = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
-    sep:Dock(TOP)
-    sep:DockMargin(0, 0, 0, 8)
-    sep:SetText("Separar chat (vivos / mortos / global só admin)")
-    sep:SetDark(true)
-    sep:SetValue(GetGlobalBool("sherlockhns_chat_sep", true))
-    function sep:OnChange(val)
-        SendConfig("ChatSeparation", val and 1 or 0)
-    end
+    local scroll = UI.Form(pnl)
+    scroll:Dock(FILL)
+    scroll:DockPadding(0, 0, M.gap, 0)
 
-    local siteAll = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
-    siteAll:Dock(TOP)
-    siteAll:DockMargin(0, 0, 0, 8)
-    siteAll:SetText("Chat do site visível para todos (mesmo com a separação ligada)")
-    siteAll:SetDark(true)
-    siteAll:SetValue(GetGlobalBool("sherlockhns_sitechat_all", false))
-    function siteAll:OnChange(val) SendConfig("SiteChatToAll", val and 1 or 0) end
+    local round   = UI.Section(scroll, "admin/match/round", "Rodada", true)
+    local killers = UI.Section(scroll, "admin/match/killers", "Killers", true)
+    local chat    = UI.Section(scroll, "admin/match/chat", "Chat e voz", false)
+    local protect = UI.Section(scroll, "admin/match/protect", "Force field e cooldown", false)
 
-    local ff = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
-    ff:Dock(TOP)
-    ff:DockMargin(0, 0, 0, 8)
-    ff:SetText("Friendly fire entre jogadores do mesmo time")
-    ff:SetDark(true)
-    ff:SetValue(GetGlobalBool("sherlockhns_friendly_fire", false))
-    function ff:OnChange(val) SendConfig("FriendlyFire", val and 1 or 0) end
+    -- ----- Rodada -----
+    AddCheck(round, "Partida automática", GetGlobalBool("sherlockhns_auto", true), { key = "AutoMatch" })
 
-    local lockSkin = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
-    lockSkin:Dock(TOP)
-    lockSkin:DockMargin(0, 0, 0, 8)
-    lockSkin:SetText("Bloquear troca de skin (Outfitter) durante a partida")
-    lockSkin:SetDark(true)
-    lockSkin:SetValue(GetGlobalBool("sherlockhns_lock_skin", true))
-    function lockSkin:OnChange(val) SendConfig("LockSkinInMatch", val and 1 or 0) end
-
-    local hbCrouch = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
-    hbCrouch:Dock(TOP)
-    hbCrouch:DockMargin(0, 0, 0, 8)
-    hbCrouch:SetText("Heartbeat silencioso quando o killer está agachado")
-    hbCrouch:SetDark(true)
-    hbCrouch:SetValue(GetGlobalBool("sherlockhns_hb_crouch_silent", true))
-    function hbCrouch:OnChange(val) SendConfig("HeartbeatCrouchSilent", val and 1 or 0) end
-
-    local occ = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
-    occ:Dock(TOP)
-    occ:DockMargin(0, 0, 0, 8)
-    occ:SetText("Voz: oclusão por paredes (trace por par)")
-    occ:SetDark(true)
-    occ:SetValue(GetGlobalBool("sherlockhns_voice_occ", false))
-    function occ:OnChange(val)
-        SendConfig("VoiceOcclusion", val and 1 or 0)
-    end
-
-    local dyn = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
-    dyn:Dock(TOP)
-    dyn:DockMargin(0, 0, 0, 8)
-    dyn:SetText("Killers dinâmicos (1 a cada 10 runners)")
-    dyn:SetDark(true)
-    dyn:SetValue(GetGlobalBool("sherlockhns_dynkillers", true))
-
-    local ks = SherlockHNS.KillerCountSetting
-    local count = SherlockHNS.UI.Create("DNumSlider", pnl)
-    count:Dock(TOP)
-    count:DockMargin(0, 0, 0, 8)
-    count:SetText(ks.label)
-    count:SetDark(true)
-    count:SetMin(ks.min)
-    count:SetMax(ks.max)
-    count:SetDecimals(0)
-    count:SetValue(GetGlobalInt("sherlockhns_cfg_KillerCount", ks.default))
-    count:SetEnabled(not dyn:GetChecked())
-
-    count.OnValueChanged = function(_, v)
-        timer.Create("sherlockhns_slider_KillerCount", 0.4, 1, function()
-            SendConfig("KillerCount", v)
-        end)
-    end
-
-    function dyn:OnChange(val)
-        count:SetEnabled(not val) -- slider só vale no modo fixo
-        SendConfig("DynamicKillers", val and 1 or 0)
-    end
-
-    local bonus = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
-    bonus:Dock(TOP)
-    bonus:DockMargin(0, 0, 0, 8)
-    bonus:SetText("Adicionar tempo ao matar um runner")
-    bonus:SetDark(true)
-    bonus:SetValue(GetGlobalBool("sherlockhns_kill_time_bonus_on", false))
+    local killerAura
     local bonusSlider
-
+    local bonusOn = GetGlobalBool("sherlockhns_kill_time_bonus_on", false)
     for _, s in ipairs(SherlockHNS.TimeSettings) do
-        local sl = SherlockHNS.UI.Create("DNumSlider", pnl)
-        sl:Dock(TOP)
-        sl:DockMargin(0, 0, 0, 4)
-        sl:SetText(s.label)
-        sl:SetDark(true)
-        sl:SetMin(s.min)
-        sl:SetMax(s.max)
-        sl:SetDecimals(0)
-        sl:SetValue(GetGlobalInt("sherlockhns_cfg_" .. s.key, s.default))
-
-        -- definido depois do SetValue para não disparar envio na abertura
-        sl.OnValueChanged = function(_, v)
-            timer.Create("sherlockhns_slider_" .. s.key, 0.4, 1, function()
-                SendConfig(s.key, v)
-            end)
+        if s.key == "KillerAuraTime" then
+            killerAura = s
+        elseif s.key ~= "KillTimeBonusTime" then
+            AddSlider(round, s, ConfigValue(s))
         end
+    end
+
+    -- o bônus e o tempo dele ficam juntos
+    AddCheck(round, "Adicionar tempo ao matar um runner", bonusOn, {
+        key = "KillTimeBonusOn",
+        after = function(val) if IsValid(bonusSlider) then bonusSlider:SetEnabled(val) end end,
+    })
+    for _, s in ipairs(SherlockHNS.TimeSettings) do
         if s.key == "KillTimeBonusTime" then
-            bonusSlider = sl
-            sl:SetEnabled(bonus:GetChecked())
+            bonusSlider = AddSlider(round, s, ConfigValue(s))
+            bonusSlider:SetEnabled(bonusOn)
         end
     end
 
-    function bonus:OnChange(val)
-        if IsValid(bonusSlider) then bonusSlider:SetEnabled(val) end
-        SendConfig("KillTimeBonusOn", val and 1 or 0)
+    AddCheck(round, "Friendly fire entre jogadores do mesmo time",
+        GetGlobalBool("sherlockhns_friendly_fire", false), { key = "FriendlyFire" })
+    AddCheck(round, "Bloquear troca de skin (Outfitter) durante a partida",
+        GetGlobalBool("sherlockhns_lock_skin", true), { key = "LockSkinInMatch" })
+
+    -- ----- Killers -----
+    local dynamic = GetGlobalBool("sherlockhns_dynkillers", true)
+    local count
+    AddCheck(killers, "Killers dinâmicos (1 a cada 10 runners)", dynamic, {
+        key = "DynamicKillers",
+        after = function(val) if IsValid(count) then count:SetEnabled(not val) end end,
+    })
+    local ks = SherlockHNS.KillerCountSetting
+    count = AddSlider(killers, ks, ConfigValue(ks))
+    count:SetEnabled(not dynamic) -- slider só vale no modo fixo
+    if killerAura then AddSlider(killers, killerAura, ConfigValue(killerAura)) end
+    AddCheck(killers, "Heartbeat silencioso quando o killer está agachado",
+        GetGlobalBool("sherlockhns_hb_crouch_silent", true), { key = "HeartbeatCrouchSilent" })
+
+    -- ----- Chat e voz -----
+    AddCheck(chat, "Separar chat (vivos / mortos / global só admin)",
+        GetGlobalBool("sherlockhns_chat_sep", true), { key = "ChatSeparation" })
+    AddCheck(chat, "Chat do site visível para todos (mesmo com a separação ligada)",
+        GetGlobalBool("sherlockhns_sitechat_all", false), { key = "SiteChatToAll" })
+    AddCheck(chat, "Voz: oclusão por paredes (trace por par)",
+        GetGlobalBool("sherlockhns_voice_occ", false), { key = "VoiceOcclusion" })
+    for _, s in ipairs(SherlockHNS.VoiceSettings) do AddSlider(chat, s, ConfigValue(s)) end
+
+    -- ----- Force field e cooldown -----
+    for _, group in ipairs({
+        { "Force field", SherlockHNS.ForceField }, { "Cooldown do killer", SherlockHNS.Cooldown },
+    }) do
+        local source = group[2]
+        UI.Heading(protect, group[1])
+        for _, t in ipairs(source.Toggles) do AddCheck(protect, t.label, source.Toggle(t.key), { key = t.key }) end
+        for _, s in ipairs(source.Settings) do AddSlider(protect, s, source.Num(s.key)) end
     end
-
-    for _, s in ipairs(SherlockHNS.VoiceSettings) do
-        local sl = SherlockHNS.UI.Create("DNumSlider", pnl)
-        sl:Dock(TOP)
-        sl:DockMargin(0, 0, 0, 4)
-        sl:SetText(s.label)
-        sl:SetDark(true)
-        sl:SetMin(s.min)
-        sl:SetMax(s.max)
-        sl:SetDecimals(0)
-        sl:SetValue(GetGlobalInt("sherlockhns_cfg_" .. s.key, s.default))
-        sl.OnValueChanged = function(_, v)
-            timer.Create("sherlockhns_slider_" .. s.key, 0.4, 1, function()
-                SendConfig(s.key, v)
-            end)
-        end
-    end
-
-    local FF = SherlockHNS.ForceField
-    for _, t in ipairs(FF.Toggles) do
-        local c = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
-        c:Dock(TOP)
-        c:DockMargin(0, 8, 0, 8)
-        c:SetText(t.label)
-        c:SetDark(true)
-        c:SetValue(FF.Toggle(t.key))
-        function c:OnChange(val) SendConfig(t.key, val and 1 or 0) end
-    end
-
-    for _, s in ipairs(FF.Settings) do
-        local sl = SherlockHNS.UI.Create("DNumSlider", pnl)
-        sl:Dock(TOP)
-        sl:DockMargin(0, 0, 0, 4)
-        sl:SetText(s.label)
-        sl:SetDark(true)
-        sl:SetMin(s.min)
-        sl:SetMax(s.max)
-        sl:SetDecimals(0)
-        sl:SetValue(FF.Num(s.key))
-        sl.OnValueChanged = function(_, v)
-            timer.Create("sherlockhns_slider_" .. s.key, 0.4, 1, function() SendConfig(s.key, v) end)
-        end
-    end
-
-    local CD = SherlockHNS.Cooldown
-    for _, t in ipairs(CD.Toggles) do
-        local c = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
-        c:Dock(TOP)
-        c:DockMargin(0, 8, 0, 8)
-        c:SetText(t.label)
-        c:SetDark(true)
-        c:SetValue(CD.Toggle(t.key))
-        function c:OnChange(val) SendConfig(t.key, val and 1 or 0) end
-    end
-
-    for _, s in ipairs(CD.Settings) do
-        local sl = SherlockHNS.UI.Create("DNumSlider", pnl)
-        sl:Dock(TOP)
-        sl:DockMargin(0, 0, 0, 4)
-        sl:SetText(s.label)
-        sl:SetDark(true)
-        sl:SetMin(s.min)
-        sl:SetMax(s.max)
-        sl:SetDecimals(0)
-        sl:SetValue(CD.Num(s.key))
-        sl.OnValueChanged = function(_, v)
-            timer.Create("sherlockhns_slider_" .. s.key, 0.4, 1, function() SendConfig(s.key, v) end)
-        end
-    end
-
-    local row = SherlockHNS.UI.Create("DPanel", pnl)
-    SherlockHNS.UI.Flow(row)
-    row:Dock(TOP)
-    row:DockMargin(0, 10, 0, 0)
-    row:SetTall(30)
-    row:SetPaintBackground(false)
-
-    local function Btn(text, action)
-        local b = SherlockHNS.UI.Create("DButton", row)
-        b:Dock(LEFT)
-        b:DockMargin(0, 0, 6, 0)
-        b:SetWide(160)
-        b:SetText(text)
-        b.DoClick = function() SendAction(action) end
-    end
-
-    Btn("Iniciar rodada", "start")
-    Btn("Iniciar sem killer", "startnokiller")
-    Btn("Cancelar rodada", "cancel")
-    Btn("Resetar último killer", "clearlast")
 
     return pnl
 end
@@ -417,12 +321,7 @@ local function BuildPillsTab(sheet, owner)
     info:SetTall(18)
     info:SetDark(true)
 
-    local bottom = SherlockHNS.UI.Create("DPanel", pnl)
-    SherlockHNS.UI.Flow(bottom)
-    bottom:Dock(BOTTOM)
-    bottom:DockMargin(0, 6, 0, 0)
-    bottom:SetTall(28)
-    bottom:SetPaintBackground(false)
+    local bottom = SherlockHNS.UI.Row(pnl)
 
     local lists = SherlockHNS.UI.Create("DPanel", pnl)
     lists:Dock(FILL)
@@ -440,18 +339,9 @@ local function BuildPillsTab(sheet, owner)
     left.DoDoubleClick  = function(_, _, line) SendPills({ line:GetColumnText(2) }, true) end
     right.DoDoubleClick = function(_, _, line) SendPills({ line:GetColumnText(2) }, false) end
 
-    local function Btn(text, fn)
-        local b = SherlockHNS.UI.Create("DButton", bottom)
-        b:Dock(LEFT)
-        b:DockMargin(0, 0, 6, 0)
-        b:SetWide(150)
-        b:SetText(text)
-        b.DoClick = fn
-    end
-
-    Btn("Adicionar ▶", function() SendPills(SelectedNames(left), true) end)
-    Btn("◀ Remover", function() SendPills(SelectedNames(right), false) end)
-    Btn("Limpar tudo", function() SendAction("clearpills") end)
+    SherlockHNS.UI.Button(bottom, "Adicionar ▶", function() SendPills(SelectedNames(left), true) end)
+    SherlockHNS.UI.Button(bottom, "◀ Remover", function() SendPills(SelectedNames(right), false) end)
+    SherlockHNS.UI.Button(bottom, "Limpar tudo", function() SendAction("clearpills") end)
 
     local allPills = GetAllPills()
     local killOk, killPend, abOk, abPend = 0, 0, 0, 0
@@ -530,11 +420,7 @@ local function BuildPillsRoot(sheet, owner)
         end
     end
 
-    local hpRow = SherlockHNS.UI.Create("DPanel", hpPanel)
-    SherlockHNS.UI.Flow(hpRow)
-    hpRow:Dock(BOTTOM)
-    hpRow:SetTall(30)
-    hpRow:SetPaintBackground(false)
+    local hpRow = SherlockHNS.UI.Row(hpPanel)
     local hpEntry = SherlockHNS.UI.Create("DTextEntry", hpRow)
     hpEntry:Dock(LEFT)
     hpEntry:SetWide(120)
@@ -542,16 +428,14 @@ local function BuildPillsRoot(sheet, owner)
     hpList.OnRowSelected = function(_, _, line)
         hpEntry:SetText(tostring(pillHealth[line.pillName] or 0))
     end
-    local hpSave = SherlockHNS.UI.Create("DButton", hpRow)
-    hpSave:Dock(LEFT)
-    hpSave:SetWide(150)
-    hpSave:SetText("Aplicar vida")
+    local hpSave = SherlockHNS.UI.Button(hpRow, "Aplicar vida")
     hpSave.DoClick = function()
         local line = hpList:GetSelectedLine()
         local selected = line and hpList:GetLine(line)
         if selected then SendPillHealth(selected.pillName, hpEntry:GetValue()) end
     end
     inner:AddSheet("Vida das pills", hpPanel, "icon16/heart.png")
+    SherlockHNS.UI.RememberSheet(inner, "admin/pills")
 
     return pnl
 end
@@ -576,25 +460,20 @@ local function BuildSpawnsTab(sheet)
     hint:SetText("O ponto é salvo onde você está e na direção em que olha. " ..
         "Fica gravado para este mapa.")
 
-    local function Btn(text, action, wide)
-        local b = SherlockHNS.UI.Create("DButton", pnl)
-        b:Dock(TOP)
-        b:DockMargin(0, 6, 0, 0)
-        b:SetTall(30)
-        b:SetText(text)
-        b.DoClick = function() SendAction(action) end
-        return b
+    for _, group in ipairs({
+        { "killer", "Spawn do killer", {
+            { "Definir aqui", "setkiller" }, { "Ir ao spawn", "tpkiller" }, { "Limpar", "clearkillerspawn" } } },
+        { "runners", "Spawns dos runners", {
+            { "Adicionar aqui", "addrunner" }, { "Remover último", "delrunner" }, { "Limpar todos", "clearrunners" } } },
+        { "camera", "Câmera do menu", {
+            { "Definir aqui", "setmenucam" }, { "Ir à câmera", "tpmenucam" }, { "Limpar", "clearmenucam" } } },
+    }) do
+        local body = SherlockHNS.UI.Section(pnl, "admin/spawns/" .. group[1], group[2], true)
+        local row = SherlockHNS.UI.Row(body, TOP)
+        for _, def in ipairs(group[3]) do
+            SherlockHNS.UI.Button(row, def[1], function() SendAction(def[2]) end)
+        end
     end
-
-    Btn("Definir spawn do KILLER aqui", "setkiller")
-    Btn("Ir ao spawn do killer", "tpkiller")
-    Btn("Limpar spawn do killer", "clearkillerspawn")
-    Btn("Adicionar spawn de RUNNER aqui", "addrunner")
-    Btn("Remover último spawn de runner", "delrunner")
-    Btn("Limpar todos os spawns de runners", "clearrunners")
-    Btn("Definir CÂMERA do menu aqui", "setmenucam")
-    Btn("Ir à câmera do menu", "tpmenucam")
-    Btn("Limpar câmera do menu", "clearmenucam")
 
     return pnl
 end
@@ -825,7 +704,7 @@ local function OpenPanel()
     -- ações rápidas (fixas embaixo)
     local quick = UI.Create("DPanel", side)
     quick:Dock(BOTTOM)
-    quick:SetTall(104)
+    quick:SetTall(24 + (UI.Metrics.button + UI.Metrics.gap) * 2 + UI.Metrics.gap)
     quick:DockMargin(0, 6, 0, 0)
     quick.Paint = nil
 
@@ -840,8 +719,8 @@ local function OpenPanel()
     local function QBtn(text, action)
         local b = UI.Create("DButton", quick)
         b:Dock(BOTTOM)
-        b:DockMargin(0, 4, 0, 0)
-        b:SetTall(28)
+        b:DockMargin(0, UI.Metrics.gap, 0, 0)
+        b:SetTall(UI.Metrics.button)
         b:SetText(text)
         b.DoClick = function() SendAction(action) end
     end
@@ -852,7 +731,7 @@ local function OpenPanel()
     local search = UI.Create("DTextEntry", side)
     search:Dock(TOP)
     search:DockMargin(0, 6, 0, 6)
-    search:SetTall(26)
+    search:SetTall(UI.Metrics.button)
     search:SetPlaceholderText("Buscar página...")
     search:SetUpdateOnType(true)
 
@@ -932,7 +811,7 @@ local function OpenPanel()
                     local b = UI.Create("DButton", nav)
                     b:Dock(TOP)
                     b:DockMargin(0, 1, 4, 0)
-                    b:SetTall(30)
+                    b:SetTall(UI.Metrics.button)
                     b:SetText("")
                     b.DoClick = function() Show(it) end
                     b.Paint = function(self, w, h)

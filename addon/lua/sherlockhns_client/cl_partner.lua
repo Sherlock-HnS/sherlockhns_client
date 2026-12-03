@@ -47,18 +47,15 @@ function P.BuildTab(parent, ui)
     local scroll = SherlockHNS.UI.Create("DScrollPanel", parent)
     scroll:Dock(FILL)
 
-    local function Section(text)
-        local l = SherlockHNS.UI.Create("DLabel", scroll)
-        l:Dock(TOP)
-        l:DockMargin(0, UU(14), 0, UU(6))
-        l:SetTall(UU(24))
-        l:SetFont(F(16))
-        l:SetTextColor(ui.accent)
-        l:SetText(text)
+    local MM = SherlockHNS.UI.MenuMetrics
+    local target = scroll -- seção que recebe os próximos controles
+
+    local function Section(key, title, open)
+        target = SherlockHNS.UI.Section(scroll, "menu/benefits/" .. key, title, open, ui)
     end
 
     local function Info(text)
-        local l = SherlockHNS.UI.Create("DLabel", scroll)
+        local l = SherlockHNS.UI.Create("DLabel", target)
         l:Dock(TOP)
         l:DockMargin(0, 0, UU(16), UU(6))
         l:SetTall(UU(26))
@@ -71,7 +68,7 @@ function P.BuildTab(parent, ui)
 
     -- texto atualizado a cada frame: getter() -> texto, cor
     local function Live(font, getter)
-        local l = SherlockHNS.UI.Create("DLabel", scroll)
+        local l = SherlockHNS.UI.Create("DLabel", target)
         l:Dock(TOP)
         l:DockMargin(0, 0, UU(16), UU(6))
         l:SetTall(UU(26))
@@ -89,12 +86,7 @@ function P.BuildTab(parent, ui)
     end
 
     local function Btn(textFn, onClick, enabledFn)
-        local b = SherlockHNS.UI.Create("DButton", scroll)
-        b:Dock(TOP)
-        b:DockMargin(0, 0, UU(16), UU(6))
-        b:SetTall(UU(42))
-        b:SetFont(F(18))
-        b.DoClick = onClick
+        local b = SherlockHNS.UI.MenuButton(target, ui, "", onClick)
         function b:Think()
             local t = textFn()
             if t ~= self.txt then
@@ -113,7 +105,7 @@ function P.BuildTab(parent, ui)
     end)
 
     -- ===== Revives =====
-    Section("Revives")
+    Section("revives", "Revives", true)
     Live(F(22), function()
         return ("Revives: %d / %d"):format(P.GetRevives(lp), P.MaxRevives)
     end)
@@ -130,7 +122,7 @@ function P.BuildTab(parent, ui)
         function() return P.GetRevives(lp) > 0 and P.Toggle("PtReviveOn") end)
 
     -- ===== Doar revives =====
-    Section("Doar revives")
+    Section("donate", "Doar revives", false)
     Live(F(17, 500), function()
         if not P.Toggle("PtDonateOn") then return "A doação de revives está desativada no momento.", COL_BAD end
         return "Transfira revives do seu saldo para qualquer jogador online. A doação não pode ser desfeita.", ui.dim
@@ -140,7 +132,7 @@ function P.BuildTab(parent, ui)
     local amount = 1
     local armed                -- doação aguardando o segundo clique: { key, expires }
 
-    local who = SherlockHNS.UI.Create("DComboBox", scroll)
+    local who = SherlockHNS.UI.Create("DComboBox", target)
     who:Dock(TOP)
     who:DockMargin(0, 0, UU(16), UU(6))
     who:SetTall(UU(36))
@@ -176,7 +168,7 @@ function P.BuildTab(parent, ui)
         end
     end
 
-    local qty = SherlockHNS.UI.Create("DNumSlider", scroll)
+    local qty = SherlockHNS.UI.Create("DNumSlider", target)
     qty:Dock(TOP)
     qty:DockMargin(0, 0, UU(16), UU(6))
     qty:SetTall(UU(32))
@@ -215,8 +207,8 @@ function P.BuildTab(parent, ui)
     end)
 
     -- ===== Código =====
-    Section("Código")
-    local entry = SherlockHNS.UI.Create("DTextEntry", scroll)
+    Section("code", "Resgatar código", false)
+    local entry = SherlockHNS.UI.Create("DTextEntry", target)
     entry:Dock(TOP)
     entry:DockMargin(0, 0, UU(16), UU(6))
     entry:SetTall(UU(38))
@@ -253,7 +245,7 @@ function P.BuildTab(parent, ui)
     Btn(function() return "Resgatar código" end, Submit)
 
     -- ===== Partner =====
-    Section("Partner")
+    Section("partner", "Partner e fila de killer", true)
     Live(F(20), function()
         if not P.IsPartner(lp) then return "Você não é partner.", ui.dim end
 
@@ -272,16 +264,31 @@ function P.BuildTab(parent, ui)
             :format(n), ui.dim
     end)
 
-    Section("Tag de partner")
+    Btn(function()
+        if not P.Toggle("PtKillerOn") then return "Fila de killer desativada" end
+        if not P.IsPartner(lp) then return "Quero ser killer (só partners)" end
+        return P.GetKillerWait(lp) > 0 and "Sair da fila de killer" or "Quero ser killer"
+    end, function()
+        if P.GetKillerWait(lp) > 0 then P.LeaveQueue() else P.QueueKiller() end
+    end, function() return P.IsPartner(lp) and P.Toggle("PtKillerOn") end)
+
+    Live(F(17, 500), function()
+        local w = P.GetKillerWait(lp)
+        if w <= 0 then return "" end
+        if w == 1 then return "Você será o killer na próxima partida.", ui.accent end
+        return ("Você será o killer em %d partidas."):format(w), ui.accent
+    end)
+
+    Section("tag", "Tag de partner", false)
     Info("Escolha o texto da sua tag e qual tag aparece quando a exibição de várias tags está desativada.")
-    local tagEntry = SherlockHNS.UI.Create("DTextEntry", scroll)
+    local tagEntry = SherlockHNS.UI.Create("DTextEntry", target)
     tagEntry:Dock(TOP)
     tagEntry:DockMargin(0, 0, UU(16), UU(6))
     tagEntry:SetTall(UU(36))
     tagEntry:SetPlaceholderText("Texto da sua tag (vazio para remover)")
     tagEntry:SetMaximumCharCount(SherlockHNS.Tags.MaxText)
     tagEntry:SetValue(lp:GetNWString("hns_partner_tag", ""))
-    local tagColor = SherlockHNS.UI.Create("DColorMixer", scroll)
+    local tagColor = SherlockHNS.UI.Create("DColorMixer", target)
     tagColor:Dock(TOP)
     tagColor:DockMargin(0, 0, UU(16), UU(6))
     tagColor:SetTall(UU(170))
@@ -300,7 +307,7 @@ function P.BuildTab(parent, ui)
         if IsValid(r) then r:SetKeyboardInputEnabled(false) end
         hook.Run("OnTextEntryLoseFocus", self)
     end
-    local tagChoice = SherlockHNS.UI.Create("DComboBox", scroll)
+    local tagChoice = SherlockHNS.UI.Create("DComboBox", target)
     tagChoice:Dock(TOP)
     tagChoice:DockMargin(0, 0, UU(16), UU(6))
     tagChoice:SetTall(UU(36))
@@ -317,7 +324,7 @@ function P.BuildTab(parent, ui)
     hook.Add("SherlockHNS_TagsUpdated", tagChoice, FillTagChoice)
     local chosenTag = lp:GetNWInt("hns_tag_selected", 0)
     tagChoice.OnSelect = function(_, _, _, data) chosenTag = data end
-    local displayList = SherlockHNS.UI.Create("DListView", scroll)
+    local displayList = SherlockHNS.UI.Create("DListView", target)
     displayList:Dock(TOP)
     displayList:DockMargin(0, 0, UU(16), UU(6))
     displayList:SetTall(UU(120))
@@ -353,19 +360,4 @@ function P.BuildTab(parent, ui)
         for i = 1, math.min(#ids, SherlockHNS.Tags.MaxPerPlayer + 1) do net.WriteInt(ids[i], 16) end
         net.SendToServer()
     end, function() return P.IsPartner(lp) end)
-
-    Btn(function()
-        if not P.Toggle("PtKillerOn") then return "Fila de killer desativada" end
-        if not P.IsPartner(lp) then return "Quero ser killer (só partners)" end
-        return P.GetKillerWait(lp) > 0 and "Sair da fila de killer" or "Quero ser killer"
-    end, function()
-        if P.GetKillerWait(lp) > 0 then P.LeaveQueue() else P.QueueKiller() end
-    end, function() return P.IsPartner(lp) and P.Toggle("PtKillerOn") end)
-
-    Live(F(17, 500), function()
-        local w = P.GetKillerWait(lp)
-        if w <= 0 then return "" end
-        if w == 1 then return "Você será o killer na próxima partida.", ui.accent end
-        return ("Você será o killer em %d partidas."):format(w), ui.accent
-    end)
 end

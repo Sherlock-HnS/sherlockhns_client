@@ -35,15 +35,10 @@ function SherlockHNS.BuildTagsTab(sheet)
 
     local editor = SherlockHNS.UI.Create("DPanel", right)
     editor:Dock(TOP)
-    editor:SetTall(250)
+    editor:SetTall(260)
     editor:SetPaintBackground(false)
 
-    local btns = SherlockHNS.UI.Create("DPanel", editor)
-    SherlockHNS.UI.Flow(btns)
-    btns:Dock(BOTTOM)
-    btns:SetTall(28)
-    btns:DockMargin(0, 6, 0, 0)
-    btns:SetPaintBackground(false)
+    local btns = SherlockHNS.UI.Row(editor)
 
     local text = SherlockHNS.UI.Create("DTextEntry", editor)
     text:Dock(TOP)
@@ -68,12 +63,7 @@ function SherlockHNS.BuildTagsTab(sheet)
     mixer:SetColor(Color(255, 200, 60))
 
     local function Btn(label, fn)
-        local b = SherlockHNS.UI.Create("DButton", btns)
-        b:Dock(LEFT)
-        b:DockMargin(0, 0, 6, 0)
-        b:SetWide(110)
-        b:SetText(label)
-        b.DoClick = fn
+        SherlockHNS.UI.Button(btns, label, fn, SherlockHNS.UI.Metrics.compact)
     end
 
     Btn("Salvar", function()
@@ -116,12 +106,7 @@ function SherlockHNS.BuildTagsTab(sheet)
     end
 
     -- ===== Players =====
-    local pbtns = SherlockHNS.UI.Create("DPanel", right)
-    SherlockHNS.UI.Flow(pbtns)
-    pbtns:Dock(BOTTOM)
-    pbtns:SetTall(28)
-    pbtns:DockMargin(0, 6, 0, 0)
-    pbtns:SetPaintBackground(false)
+    local pbtns = SherlockHNS.UI.Row(right)
 
     local players = SherlockHNS.UI.Create("DListView", right)
     players:Dock(FILL)
@@ -171,12 +156,7 @@ function SherlockHNS.BuildTagsTab(sheet)
     end
 
     local function PBtn(label, act)
-        local b = SherlockHNS.UI.Create("DButton", pbtns)
-        b:Dock(LEFT)
-        b:DockMargin(0, 0, 6, 0)
-        b:SetWide(170)
-        b:SetText(label)
-        b.DoClick = function() ForSelected(act) end
+        SherlockHNS.UI.Button(pbtns, label, function() ForSelected(act) end)
     end
     PBtn("Dar tag selecionada", ACT_GIVE)
     PBtn("Remover tag selecionada", ACT_TAKE)

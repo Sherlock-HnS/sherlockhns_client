@@ -52,23 +52,11 @@ local function Expires(x)
 end
 
 local function Btn(parent, text, wide, fn)
-    local b = SherlockHNS.UI.Create("DButton", parent)
-    b:Dock(LEFT)
-    b:DockMargin(0, 0, 6, 0)
-    b:SetWide(wide)
-    b:SetText(text)
-    b.DoClick = fn
-    return b
+    return SherlockHNS.UI.Button(parent, text, fn, wide)
 end
 
 local function Row(parent, dock)
-    local r = SherlockHNS.UI.Create("DPanel", parent)
-    SherlockHNS.UI.Flow(r)
-    r:Dock(dock or BOTTOM)
-    r:DockMargin(0, 6, 0, 0)
-    r:SetTall(28)
-    r:SetPaintBackground(false)
-    return r
+    return SherlockHNS.UI.Row(parent, dock)
 end
 
 local function OpenEvidence(url)
@@ -170,7 +158,7 @@ local function EditRecord(r)
 
     local ok = vgui.Create("DButton", frame)
     ok:Dock(BOTTOM)
-    ok:SetTall(28)
+    ok:SetTall(SherlockHNS.UI.Metrics.button)
     ok:SetText("Salvar")
     ok.DoClick = function()
         local why = string.Trim(reason:GetValue())
@@ -298,6 +286,7 @@ local function BuildPlayers(parent)
     evidence:SetMaximumCharCount(MOD.MaxEvidence)
 
     local opts = Row(right, TOP)
+    opts:DockMargin(0, SherlockHNS.UI.Metrics.gap, 0, 0)
     local duration = SherlockHNS.UI.Create("DComboBox", opts)
     duration:Dock(LEFT)
     duration:SetWide(150)
@@ -312,6 +301,7 @@ local function BuildPlayers(parent)
     ipBan:SetEnabled(LocalPlayer():IsSuperAdmin())
 
     local actions = Row(right, TOP)
+    actions:DockMargin(0, SherlockHNS.UI.Metrics.gap, 0, 0)
 
     local hist = HistList(right)
 
@@ -697,6 +687,7 @@ function SherlockHNS.BuildModerationTab(sheet)
     sub:AddSheet("Jogadores", BuildPlayers(sub), "icon16/user_edit.png")
     sub:AddSheet("Bans ativos", BuildBans(sub), "icon16/delete.png")
     sub:AddSheet("Recentes", BuildRecent(sub), "icon16/door_out.png")
+    SherlockHNS.UI.RememberSheet(sub, "admin/moderation")
 
     return root
 end

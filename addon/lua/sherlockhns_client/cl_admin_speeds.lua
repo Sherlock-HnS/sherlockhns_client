@@ -154,12 +154,7 @@ function SherlockHNS.BuildSpeedsTab(parent)
             or (#names .. " pills selecionadas — campos de " .. names[1]))
 
         for _, f in ipairs(fields) do
-            local row = SherlockHNS.UI.Create("DPanel", fieldsBox)
-            SherlockHNS.UI.Flow(row)
-            row:Dock(TOP)
-            row:SetTall(26)
-            row:DockMargin(0, 2, 0, 0)
-            row.Paint = nil
+            local row = SherlockHNS.UI.Row(fieldsBox, TOP)
 
             local lbl = SherlockHNS.UI.Create("DLabel", row)
             lbl:Dock(LEFT)
@@ -179,41 +174,26 @@ function SherlockHNS.BuildSpeedsTab(parent)
             entry:SetNumeric(true)
             entry:SetText(tostring(cur or math.Round(f.orig, 1)))
 
-            local apply = SherlockHNS.UI.Create("DButton", row)
-            apply:Dock(LEFT)
-            apply:SetWide(70)
-            apply:DockMargin(4, 0, 0, 0)
-            apply:SetText("Aplicar")
+            local apply = SherlockHNS.UI.Button(row, "Aplicar", nil, SherlockHNS.UI.Metrics.compact)
             apply.DoClick = function()
                 local v = tonumber(entry:GetValue())
                 if not v then return end
                 SendBatch(OP_SET, f.id, math.Clamp(v, SP.Min, SP.Max), Selected())
             end
 
-            local reset = SherlockHNS.UI.Create("DButton", row)
-            reset:Dock(LEFT)
-            reset:SetWide(70)
-            reset:DockMargin(4, 0, 0, 0)
-            reset:SetText("Original")
+            local reset = SherlockHNS.UI.Button(row, "Original", nil, SherlockHNS.UI.Metrics.compact)
             reset:SetEnabled(cur ~= nil)
             reset.DoClick = function() SendBatch(OP_CLEAR, f.id, nil, Selected()) end
         end
 
-        local clearPill = SherlockHNS.UI.Create("DButton", fieldsBox)
-        clearPill:Dock(TOP)
-        clearPill:SetTall(26)
-        clearPill:DockMargin(0, 8, 0, 0)
-        clearPill:SetText("Restaurar todas as velocidades da(s) pill(s) selecionada(s)")
+        local clearPill = SherlockHNS.UI.BlockButton(fieldsBox, "Restaurar todas as velocidades da(s) pill(s) selecionada(s)")
         clearPill.DoClick = function() SendBatch(OP_CLEAR_PILL, nil, nil, Selected()) end
 
         -- altura explícita: com filhos docados, SizeToChildren dá 0 antes do primeiro layout
         fieldsBox.Think = function(self) self:SizeToChildren(false, true) end
     end
 
-    local clearAll = SherlockHNS.UI.Create("DButton", right)
-    clearAll:Dock(BOTTOM)
-    clearAll:SetTall(26)
-    clearAll:SetText("Restaurar TODAS as pills (apaga todos os overrides)")
+    local clearAll = SherlockHNS.UI.BlockButton(right, "Restaurar TODAS as pills (apaga todos os overrides)", nil, BOTTOM)
     clearAll.DoClick = function()
         Derma_Query("Apagar todos os overrides de velocidade?", "Confirmar",
             "Sim", function()

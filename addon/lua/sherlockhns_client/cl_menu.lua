@@ -182,11 +182,17 @@ local function BuildRank(parent)
 end
 
 -- ===== Configurações =====
-local function BuildGeneral(scroll)
+local function BuildGeneral(scroll, ui)
+    local body
+
+    local function Section(key, title, open)
+        body = SherlockHNS.UI.Section(scroll, "menu/settings/" .. key, title, open, ui)
+    end
+
     local function Check(text, cvar)
-        local c = SherlockHNS.UI.Create("DCheckBoxLabel", scroll)
+        local c = SherlockHNS.UI.Create("DCheckBoxLabel", body)
         c:Dock(TOP)
-        c:DockMargin(0, 0, U(16), U(14))
+        c:DockMargin(0, 0, U(16), U(10))
         c:SetTall(U(24))
         c:SetFont(F(18))
         c:SetText(text)
@@ -194,9 +200,9 @@ local function BuildGeneral(scroll)
     end
 
     local function Slider(text, cvar, min, max, decimals)
-        local s = SherlockHNS.UI.Create("DNumSlider", scroll)
+        local s = SherlockHNS.UI.Create("DNumSlider", body)
         s:Dock(TOP)
-        s:DockMargin(0, 0, U(16), U(14))
+        s:DockMargin(0, 0, U(16), U(10))
         s:SetTall(U(30))
         s:SetText(text)
         s:SetMinMax(min, max)
@@ -204,68 +210,86 @@ local function BuildGeneral(scroll)
         s:SetConVar(cvar)
     end
 
+    local hint = SherlockHNS.UI.Create("DLabel", scroll)
+    hint:Dock(TOP)
+    hint:DockMargin(0, 0, U(16), U(8))
+    hint:SetTall(U(24))
+    hint:SetFont(F(16, 500))
+    hint:SetTextColor(COL_DIM)
+    hint:SetWrap(true)
+    hint:SetAutoStretchVertical(true)
+    hint:SetText("As opções são salvas automaticamente. " .. SH.Keys.Name("menu") .. " abre este menu durante a partida.")
+
+    Section("hud", "HUD e jogadores", true)
     Check("Mostrar a HUD do Sherlock HnS", "hns_hud")
-    Check("Mostrar a quantidade de jogadores vivos", "hns_alive_counter")
     Slider("Escala da HUD", "hns_hud_scale", 0.5, 2, 2)
-    Check("Mostrar as barreiras anti-loop", "hns_barrier_visible")
-    Slider("Distância de exibição das barreiras (0 = sempre)", "hns_barrier_distance", 0, 5000, 0)
+    Check("Mostrar a quantidade de jogadores vivos", "hns_alive_counter")
     Check("Mostrar nameplates", "hns_nameplate")
-    Slider("Volume da música do LMS", "hns_lms_volume", 0, 1, 2)
+
+    Section("visual", "Aura e câmera", true)
     Check("Aura por entidade (menos lag; desmarque para usar halo)", "hns_aura_mode_entity")
     Check("Aura dos amigos da party", "hns_party_aura")
     Check("FOV dinâmico conforme a velocidade", "hns_fov_dynamic")
     Slider("Reatividade do FOV à velocidade (0 = sem efeito)", "hns_fov_reactivity", 0, 100, 0)
-    Check("Batimento cardíaco quando um killer está perto", "hns_heartbeat")
 
-    local hint = SherlockHNS.UI.Create("DLabel", scroll)
-    hint:Dock(TOP)
-    hint:DockMargin(0, U(10), 0, 0)
-    hint:SetTall(U(24))
-    hint:SetFont(F(16))
-    hint:SetTextColor(COL_DIM)
-    hint:SetText("As opções são salvas automaticamente. F2 abre este menu durante a partida.")
+    Section("barriers", "Barreiras anti-loop", false)
+    Check("Mostrar as barreiras anti-loop", "hns_barrier_visible")
+    Slider("Distância de exibição das barreiras (0 = sempre)", "hns_barrier_distance", 0, 5000, 0)
+
+    Section("audio", "Áudio", false)
+    Slider("Volume da música do LMS", "hns_lms_volume", 0, 1, 2)
+    Check("Batimento cardíaco quando um killer está perto", "hns_heartbeat")
 end
 
 local function BuildSettings(parent)
     local ui = { U = U, F = F, accent = COL_ACCENT, dim = COL_DIM }
+    local MM = SherlockHNS.UI.MenuMetrics
 
     local bar = SherlockHNS.UI.Create("DPanel", parent)
     bar:Dock(TOP)
-    bar:SetTall(U(40))
+    bar:SetTall(U(MM.button))
     bar:DockMargin(0, 0, 0, U(12))
     bar.Paint = nil
 
     local general = SherlockHNS.UI.Create("DScrollPanel", parent)
     general:Dock(FILL)
-    BuildGeneral(general)
+    BuildGeneral(general, ui)
 
     local keys = SherlockHNS.UI.Create("DScrollPanel", parent)
     keys:Dock(FILL)
-    keys:SetVisible(false)
     SherlockHNS.Keys.BuildPanel(keys, ui)
 
-    local active = general
-    local function Switch(panel)
-        active = panel
-        general:SetVisible(panel == general)
-        keys:SetVisible(panel == keys)
+    local tabs = { { "general", "Geral", general }, { "keys", "Teclas", keys } }
+    local active
+    local function Switch(id)
+        active = id == "keys" and "keys" or "general"
+        general:SetVisible(active == "general")
+        keys:SetVisible(active == "keys")
+        parent:InvalidateLayout()
     end
+    -- última sub-aba usada, como as abas do painel admin
+    Switch(cookie.GetString("hns_ui_tab_menu/settings", "general"))
 
-    for i, def in ipairs({ { "Geral", general }, { "Teclas", keys } }) do
+    for _, def in ipairs(tabs) do
         local b = SherlockHNS.UI.Create("DButton", bar)
         b:Dock(LEFT)
-        b:DockMargin(0, 0, U(8), 0)
+        b:DockMargin(0, 0, U(MM.gap), 0)
         b:SetWide(U(140))
         b:SetFont(F(18))
-        b:SetText(def[1])
-        b.DoClick = function() Switch(def[2]) end
+        b:SetText(def[2])
+        b.DoClick = function()
+            Switch(def[1])
+            cookie.Set("hns_ui_tab_menu/settings", def[1])
+        end
         function b:Paint(w, h)
-            draw.RoundedBox(6, 0, 0, w, h, Color(255, 255, 255, active == def[2] and 25 or 8))
-            if active == def[2] then
+            local on = active == def[1]
+            draw.RoundedBox(6, 0, 0, w, h, Color(255, 255, 255, on and 25 or 8))
+            if on then
                 surface.SetDrawColor(COL_ACCENT)
                 surface.DrawRect(0, h - U(3), w, U(3))
             end
-            return false
+            draw.SimpleText(def[2], F(18), w / 2, h / 2, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            return true
         end
     end
 end

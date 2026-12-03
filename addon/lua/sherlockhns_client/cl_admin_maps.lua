@@ -83,11 +83,8 @@ function SherlockHNS.BuildMapsTab(sheet)
     pnl:DockPadding(10, 10, 10, 10)
 
     -- Modo de rotação
-    local row = SherlockHNS.UI.Create("DPanel", pnl)
-    SherlockHNS.UI.Flow(row)
-    row:Dock(TOP)
-    row:SetTall(24)
-    row:SetPaintBackground(false)
+    local rotation = SherlockHNS.UI.Section(pnl, "admin/maps/rotation", "Rotação e votação", true)
+    local row = SherlockHNS.UI.Row(rotation, TOP)
 
     local lbl = SherlockHNS.UI.Create("DLabel", row)
     lbl:Dock(LEFT)
@@ -105,9 +102,9 @@ function SherlockHNS.BuildMapsTab(sheet)
     combo.OnSelect = function(_, _, _, data) SendConfig("MapMode", data) end
 
     -- Chances
-    local dyn = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
+    local dyn = SherlockHNS.UI.Create("DCheckBoxLabel", rotation)
     dyn:Dock(TOP)
-    dyn:DockMargin(0, 8, 0, 8)
+    dyn:DockMargin(0, 0, 0, 6)
     dyn:SetText("Chances dinâmicas (quanto mais um mapa é jogado, mais raro fica)")
     dyn:SetDark(true)
     dyn:SetValue(GetGlobalBool("sherlockhns_map_dynamic", true))
@@ -117,7 +114,7 @@ function SherlockHNS.BuildMapsTab(sheet)
 
     -- Sliders (rodadas por mapa, quantidade de mapas na votação, tempo)
     for _, s in ipairs(SherlockHNS.MapSettings) do
-        local sl = SherlockHNS.UI.Create("DNumSlider", pnl)
+        local sl = SherlockHNS.UI.Create("DNumSlider", rotation)
         sl:Dock(TOP)
         sl:DockMargin(0, 0, 0, 4)
         sl:SetText(s.label)
@@ -138,33 +135,22 @@ function SherlockHNS.BuildMapsTab(sheet)
     -- Busca
     search = SherlockHNS.UI.Create("DTextEntry", pnl)
     search:Dock(TOP)
-    search:DockMargin(0, 8, 0, 6)
+    search:DockMargin(0, 0, 0, 6)
     search:SetPlaceholderText("Buscar mapa...")
     search.OnChange = Populate
 
     -- Botões
-    local bottom = SherlockHNS.UI.Create("DPanel", pnl)
-    SherlockHNS.UI.Flow(bottom)
-    bottom:Dock(BOTTOM)
-    bottom:DockMargin(0, 6, 0, 0)
-    bottom:SetTall(28)
-    bottom:SetPaintBackground(false)
+    local bottom = SherlockHNS.UI.Row(pnl)
 
     local function Btn(text, wide, fn)
-        local b = SherlockHNS.UI.Create("DButton", bottom)
-        b:Dock(LEFT)
-        b:DockMargin(0, 0, 6, 0)
-        b:SetWide(wide)
-        b:SetText(text)
-        b.DoClick = fn
-        return b
+        return SherlockHNS.UI.Button(bottom, text, fn, wide)
     end
 
-    Btn("Ativar selecionados", 125, function() SendToggle(Selected(), true) end)
-    Btn("Desativar selecionados", 135, function() SendToggle(Selected(), false) end)
-    Btn("Zerar histórico", 105, function() SendAction("mapresetplays") end)
+    Btn("Ativar selecionados", nil, function() SendToggle(Selected(), true) end)
+    Btn("Desativar selecionados", nil, function() SendToggle(Selected(), false) end)
+    Btn("Zerar histórico", nil, function() SendAction("mapresetplays") end)
 
-    Btn("Forçar troca agora", 125, function()
+    Btn("Forçar troca agora", nil, function()
         local sel = Selected()
         if #sel > 1 then
             notification.AddLegacy("Selecione só um mapa (ou nenhum para sortear).", NOTIFY_ERROR, 4)
@@ -179,7 +165,7 @@ function SherlockHNS.BuildMapsTab(sheet)
             "Cancelar")
     end)
 
-    local vote = Btn("", 185, function() SendAction("mapvote") end)
+    local vote = Btn("", 220, function() SendAction("mapvote") end)
     local lastTxt
     function vote:Think()
         local st = GetGlobalInt("sherlockhns_state", ROUND_WAITING)

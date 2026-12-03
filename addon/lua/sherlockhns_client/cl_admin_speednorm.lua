@@ -20,19 +20,17 @@ function SherlockHNS.BuildSpeedNormTab(parent)
     pnl:DockPadding(10, 10, 10, 10)
 
     local SECTIONS = {
-        { "1. Velocidade base do player (runners sem pill)",  nil,                       { "SnBaseWalk", "SnBaseRun", "SnBaseCrouch", "SnBaseJump" } },
-        { "2. Pills",                                         { "SnOn", "SnOverrides" }, { "SnRef", "SnCrouchPct", "SnBhopPhys" } },
-        { "3. Equilíbrio runners x killers (só afeta pills)", nil,                       { "SnBias", "SnSwing" } },
+        { "Velocidade base (runners sem pill)",  nil,                       { "SnBaseWalk", "SnBaseRun", "SnBaseCrouch", "SnBaseJump" } },
+        { "Pills",                                         { "SnOn", "SnOverrides" }, { "SnRef", "SnCrouchPct", "SnBhopPhys" } },
+        { "Equilíbrio runners x killers (só pills)", nil,                       { "SnBias", "SnSwing" } },
     }
 
-    for _, sec in ipairs(SECTIONS) do
-        local head = SherlockHNS.UI.Create("DLabel", pnl)
-        head:Dock(TOP); head:DockMargin(0, 14, 0, 4); head:SetTall(20)
-        head:SetFont("DermaDefaultBold"); head:SetDark(true); head:SetText(sec[1])
+    for index, sec in ipairs(SECTIONS) do
+        local body = SherlockHNS.UI.Section(pnl, "admin/speednorm/" .. index, sec[1], index == 2)
 
         for _, key in ipairs(sec[2] or {}) do
             local t = SN.ToggleByKey[key]
-            local c = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
+            local c = SherlockHNS.UI.Create("DCheckBoxLabel", body)
             c:Dock(TOP); c:DockMargin(0, 0, 0, 6)
             c:SetText(t.label); c:SetDark(true); c:SetValue(SN.Toggle(key))
             function c:OnChange(val) SendConfig(key, val and 1 or 0) end
@@ -40,8 +38,8 @@ function SherlockHNS.BuildSpeedNormTab(parent)
 
         for _, key in ipairs(sec[3]) do
             local s = SN.SettingByKey[key]
-            local sl = SherlockHNS.UI.Create("DNumSlider", pnl)
-            sl:Dock(TOP); sl:DockMargin(0, 0, 16, 4)
+            local sl = SherlockHNS.UI.Create("DNumSlider", body)
+            sl:Dock(TOP); sl:DockMargin(0, 0, 0, 6)
             sl:SetText(s.label); sl:SetDark(true)
             sl:SetMin(s.min); sl:SetMax(s.max); sl:SetDecimals(0); sl:SetValue(SN.Num(key))
             sl.OnValueChanged = function(_, v)
@@ -61,14 +59,10 @@ function SherlockHNS.BuildSpeedNormTab(parent)
     end
 
     -- ===== Prévia =====
-    local head = SherlockHNS.UI.Create("DLabel", pnl)
-    head:Dock(TOP)
-    head:DockMargin(0, 14, 0, 4)
-    head:SetTall(20)
-    head:SetFont("DermaDefaultBold")
-    head:SetDark(true)
+    local preview = SherlockHNS.UI.Section(pnl, "admin/speednorm/preview", "Prévia da compatibilização", true)
+    local head = SherlockHNS.UI.Heading(preview, "")
 
-    local note = SherlockHNS.UI.Create("DLabel", pnl)
+    local note = SherlockHNS.UI.Create("DLabel", preview)
     note:Dock(TOP)
     note:DockMargin(0, 0, 0, 4)
     note:SetWrap(true)
@@ -77,12 +71,12 @@ function SherlockHNS.BuildSpeedNormTab(parent)
     note:SetText("Prévia sem overrides. Costume: walk / run. Física: primeira chave de velocidade do drive. " ..
         "Para excluir uma pill, defina hnsSpeedNorm = false na formTable.")
 
-    local search = SherlockHNS.UI.Create("DTextEntry", pnl)
+    local search = SherlockHNS.UI.Create("DTextEntry", preview)
     search:Dock(TOP)
     search:DockMargin(0, 0, 0, 4)
     search:SetPlaceholderText("Buscar pill...")
 
-    local list = SherlockHNS.UI.Create("DListView", pnl)
+    local list = SherlockHNS.UI.Create("DListView", preview)
     list:Dock(TOP)
     list:SetTall(430)
     list:SetMultiSelect(false)
@@ -95,8 +89,7 @@ function SherlockHNS.BuildSpeedNormTab(parent)
     local function Fill()
         if not IsValid(list) then return end
 
-        head:SetText("Prévia da compatibilização" ..
-        (SN.Toggle("SnOn") and "" or "  (opção desligada: valores abaixo são só simulação)"))
+        head:SetText(SN.Toggle("SnOn") and "Compatibilização ligada" or "Desligada: valores abaixo são simulação")
 
         local filter, rows = string.lower(search:GetValue() or ""), {}
         for name, t in pairs((pk_pills and pk_pills.Forms) or {}) do
