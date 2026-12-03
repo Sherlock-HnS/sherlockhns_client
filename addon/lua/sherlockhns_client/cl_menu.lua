@@ -368,7 +368,7 @@ local TABS = {
     },
     outfits  = { title = "Outfits", build = OpenOutfitter },
     benefits = {
-        title = "Benefícios",
+        title = "Meu Personagem",
         build = function(p)
             SherlockHNS.Partner.BuildTab(p, { U = U, F = F, accent = COL_ACCENT, dim = COL_DIM, root = panel })
         end
@@ -526,7 +526,7 @@ local function OpenMenu()
     Add("rank", "Rank", function() ShowTab("rank") end)
     Add("party", "Party", function() ShowTab("party") end)
     Add("outfits", "Outfits", function() ShowTab("outfits") end)
-    Add("benefits", "Benefícios", function() ShowTab("benefits") end)
+    Add("benefits", "Meu Personagem", function() ShowTab("benefits") end)
     Add("rules", "Regras", function() ShowTab("rules") end)
     Add("settings", "Configurações", function() ShowTab("settings") end)
     Add("credits", "Créditos", function() ShowTab("credits") end)
