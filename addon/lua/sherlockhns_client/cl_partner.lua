@@ -92,16 +92,16 @@ local function BuildCharacter(parent, ui)
             card.Paint = function(btn, w, h)
                 local current = mainPill:GetString()
                 local active = id == (allowed[current] and current or "")
-                draw.RoundedBox(U(4), 0, 0, w, h, btn:IsHovered() and Color(48,48,53) or Color(32,32,37))
+                draw.RoundedBox(U(4), 0, 0, w, h, btn:IsHovered() and Color(48, 48, 53) or Color(32, 32, 37))
                 if active then
                     surface.SetDrawColor(ui.accent)
                     surface.DrawOutlinedRect(0, 0, w, h, U(2))
                 end
                 if id == "" then
-                    draw.SimpleText("?", F(42), w/2, h*.37, ui.accent, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                    draw.SimpleText("?", F(42), w / 2, h * .37, ui.accent, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
                 end
                 local font = F(15)
-                draw.SimpleText(SherlockHNS.UI.Fit(label, font, w-U(10)), font, w/2, h-U(15),
+                draw.SimpleText(SherlockHNS.UI.Fit(label, font, w - U(10)), font, w / 2, h - U(15),
                     active and ui.accent or color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
             end
             card.DoClick = function() mainPill:SetString(id) end
@@ -190,14 +190,14 @@ function P.BuildTab(parent, ui)
         end
     end
 
-    Section("character", "Pill principal", true)
-    BuildCharacter(target, ui)
-
     -- resposta do servidor (código, revive, fila)
     Live(F(18), function()
         if CurTime() - last.at > 8 then return "" end
         return last.msg, last.ok and COL_OK or COL_BAD
     end)
+
+    Section("character", "Pill principal", true)
+    BuildCharacter(target, ui)
 
     -- ===== Revives =====
     Section("revives", "Revives", true)
@@ -391,17 +391,20 @@ function P.BuildTab(parent, ui)
     tagColor:SetAlphaBar(false)
     tagColor:SetWangs(true)
     local initialColor = lp:GetNWVector("hns_partner_tag_color", Vector(1, 200 / 255, 60 / 255))
-    tagColor:SetColor(Color(math.floor(initialColor.x * 255), math.floor(initialColor.y * 255), math.floor(initialColor.z * 255)))
+    tagColor:SetColor(Color(math.floor(initialColor.x * 255), math.floor(initialColor.y * 255),
+        math.floor(initialColor.z * 255)))
     function tagEntry:OnGetFocus()
         local r = RootPopup()
         if IsValid(r) then r:SetKeyboardInputEnabled(true) end
         hook.Run("OnTextEntryGetFocus", self)
     end
+
     function tagEntry:OnLoseFocus()
         local r = RootPopup()
         if IsValid(r) then r:SetKeyboardInputEnabled(false) end
         hook.Run("OnTextEntryLoseFocus", self)
     end
+
     local tagChoice = SherlockHNS.UI.Create("DComboBox", target)
     tagChoice:Dock(TOP)
     tagChoice:DockMargin(0, 0, UU(16), UU(6))
