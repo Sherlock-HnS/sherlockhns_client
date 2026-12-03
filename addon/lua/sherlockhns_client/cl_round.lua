@@ -3,7 +3,7 @@
 
 local SH       = SherlockHNS
 local UI       = SH.UI
-local C        = UI.Colors
+local COL_ACCENT = Color(210, 168, 40) -- fixed timer palette; no player color settings
 
 local COL_WARN = Color(255, 80, 70)
 local COL_LMS  = Color(255, 200, 60)
@@ -111,7 +111,7 @@ hook.Add("HUDPaint", "SherlockHnS_RoundHUD", function()
     end
 
     local hasTimer = endAt > 0
-    local accent   = (state == ROUND_LMS) and COL_LMS or C.accent
+    local accent   = (state == ROUND_LMS) and COL_LMS or COL_ACCENT
     local warn     = hasTimer and left <= 10 and (state == ROUND_ACTIVE or state == ROUND_LMS or state == ROUND_PREP)
     local timeAlpha = warn and (190 + 65 * math.sin(now * 10)) or 255
     local timerAccent = warn and COL_WARN or accent
