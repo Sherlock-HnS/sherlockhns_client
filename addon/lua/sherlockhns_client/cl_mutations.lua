@@ -25,16 +25,20 @@ end
 -- BREU: escurece a tela (brilho/saturação) + vinheta nas bordas
 -- ============================================================
 -- Breu: os lightmaps precisam ser recarregados quando o lightstyle muda
+local lastRedownload = 0
+
 local function RedownloadLightmaps()
-    timer.Simple(0.2, function() render.RedownloadAllLightmaps() end)
+    timer.Simple(0.2, function()
+        local lp = LocalPlayer()
+        if not IsValid(lp) then return end
+        if CurTime() - lastRedownload < 5 then return end
+        lastRedownload = CurTime()
+        print("[HnS] RedownloadAllLightmaps (breu)") -- aparece no console.log
+        render.RedownloadAllLightmaps()
+    end)
 end
 
 net.Receive("sherlockhns_breu_refresh", RedownloadLightmaps)
-
--- quem entra com o Breu já ativo
-hook.Add("InitPostEntity", "SherlockHNS_Mutation_BreuJoin", function()
-    if M.Is("breu") then RedownloadLightmaps() end
-end)
 
 -- ============================================================
 -- HUD
@@ -121,7 +125,8 @@ local function DrawInfection(now)
         end
     end
 
-    draw.SimpleTextOutlined("Runners restantes: " .. alive_count, F(22), ScrW() / 2, SherlockHNS.UI.HUDY("status") + U(38),
+    draw.SimpleTextOutlined("Runners restantes: " .. alive_count, F(22), ScrW() / 2,
+        SherlockHNS.UI.HUDY("status") + U(38),
         Color(120, 255, 140), TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, 1, color_black)
 end
 
