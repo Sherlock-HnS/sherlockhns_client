@@ -153,4 +153,3 @@ hook.Add("HUDPaint", "SherlockHnS_RoundHUD", function()
         end
     end
 end)
-

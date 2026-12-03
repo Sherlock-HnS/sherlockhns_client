@@ -298,4 +298,3 @@ function UI.HUDY(lane)
     local minimum = { round = 8, announce = 141, poll = 221, mutation = 271, status = 76 }
     return math.max(minimum[lane] or 8, UI.Unit(position[lane] or 20))
 end
-

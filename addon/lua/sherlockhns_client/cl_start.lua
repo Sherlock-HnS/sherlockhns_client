@@ -52,4 +52,3 @@ hook.Add("HUDShouldDraw", "HideHUDs", function(name)
         return false
     end
 end)
-
