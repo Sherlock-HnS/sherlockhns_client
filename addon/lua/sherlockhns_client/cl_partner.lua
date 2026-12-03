@@ -1,4 +1,4 @@
--- Partner (cliente): aba "Benefícios" do menu (usada por cl_menu.lua via P.BuildTab).
+-- Partner (cliente): aba "Meu Personagem" do menu (usada por cl_menu.lua via P.BuildTab).
 -- Servidor: gamemode/sv_partner.lua | Shared: gamemode/sh_partner.lua
 
 local P       = SherlockHNS.Partner
@@ -37,6 +37,98 @@ net.Receive("sherlockhns_partner_result", function()
     last = { ok = ok, msg = msg, at = CurTime() }
     surface.PlaySound(ok and "buttons/button14.wav" or "buttons/button10.wav")
 end)
+
+local mainPill = CreateClientConVar("hns_character_main", "", true, true)
+local catalogNet = "sherlockhns_character_catalog"
+local catalogPanel
+
+net.Receive(catalogNet, function()
+    local ids = {}
+    for i = 1, net.ReadUInt(16) do ids[i] = net.ReadString() end
+    if IsValid(catalogPanel) then catalogPanel:ShowCatalog(ids) end
+end)
+
+local function BuildCharacter(parent, ui)
+    local U, F = ui.U, ui.F
+    local grid = vgui.Create("DIconLayout", parent)
+    grid:Dock(TOP)
+    grid:SetSpaceX(U(8))
+    grid:SetSpaceY(U(8))
+    catalogPanel = grid
+
+    local status = grid:Add("DLabel")
+    status:SetFont(F(16))
+    status:SetText("Carregando pills permitidas…")
+    status:SizeToContents()
+
+    function grid:ShowCatalog(ids)
+        local signature = table.concat(ids, "\n")
+        if self.signature == signature then return end
+        self.signature = signature
+        self:Clear()
+        local allowed = {}
+        local rows = {}
+        for _, id in ipairs(ids) do
+            allowed[id] = true
+            local form = pk_pills and pk_pills.getPillTable(id)
+            rows[#rows + 1] = { id = id, label = form and form.printName or id }
+        end
+        table.sort(rows, function(a, b) return a.label:lower() < b.label:lower() end)
+        table.insert(rows, 1, { id = "", label = "Aleatório" })
+        for _, row in ipairs(rows) do
+            local id, label = row.id, row.label
+            local card = self:Add("DButton")
+            card:SetSize(U(122), U(112))
+            card:SetText("")
+            card:SetTooltip(label)
+            if id ~= "" then
+                local pic = vgui.Create("DImage", card)
+                pic:SetPos(U(4), U(3))
+                pic:SetSize(U(114), U(78))
+                pic:SetKeepAspect(true)
+                pic:SetImage("pills/" .. id .. ".png")
+                pic:SetMouseInputEnabled(false)
+            end
+            card.Paint = function(btn, w, h)
+                local current = mainPill:GetString()
+                local active = id == (allowed[current] and current or "")
+                draw.RoundedBox(U(4), 0, 0, w, h, btn:IsHovered() and Color(48,48,53) or Color(32,32,37))
+                if active then
+                    surface.SetDrawColor(ui.accent)
+                    surface.DrawOutlinedRect(0, 0, w, h, U(2))
+                end
+                if id == "" then
+                    draw.SimpleText("?", F(42), w/2, h*.37, ui.accent, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                end
+                local font = F(15)
+                draw.SimpleText(SherlockHNS.UI.Fit(label, font, w-U(10)), font, w/2, h-U(15),
+                    active and ui.accent or color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            end
+            card.DoClick = function() mainPill:SetString(id) end
+        end
+        if #ids == 0 then
+            local empty = self:Add("DLabel")
+            empty:SetText("Nenhuma pill liberada.")
+            empty:SizeToContents()
+        end
+        self:InvalidateLayout(true)
+    end
+
+    local nextRefresh = 0
+    function grid:Think()
+        if RealTime() < nextRefresh then return end
+        nextRefresh = RealTime() + 5
+        if util.NetworkStringToID(catalogNet) == 0 then
+            if IsValid(status) then
+                status:SetText("Seleção indisponível nesta versão do servidor.")
+                status:SizeToContents()
+            end
+            return
+        end
+        net.Start(catalogNet)
+        net.SendToServer()
+    end
+end
 
 -- ===== Aba =====
 -- cl_menu.lua chama P.BuildTab(parent, ui); ui = { U, F, accent, dim }
@@ -97,6 +189,9 @@ function P.BuildTab(parent, ui)
             if en ~= self:IsEnabled() then self:SetEnabled(en) end
         end
     end
+
+    Section("character", "Pill principal", true)
+    BuildCharacter(target, ui)
 
     -- resposta do servidor (código, revive, fila)
     Live(F(18), function()
