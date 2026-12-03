@@ -9,6 +9,16 @@ local COL_WARN = Color(255, 80, 70)
 local COL_LMS  = Color(255, 200, 60)
 local COL_BG   = Color(15, 15, 20, 225)
 
+-- Bundled Help Me font. Linux resolves custom fonts by the filename.
+local TIMER_FAMILY = system.IsLinux() and "helpme" or "Help Me"
+local timerFont
+local function RefreshTimerFont()
+    local scale = math.min(ScrW() / 1920, ScrH() / 1080)
+    timerFont = UI.FontPixels(math.max(1, math.Round(32 * scale)), 500, TIMER_FAMILY)
+end
+RefreshTimerFont()
+hook.Add("OnScreenSizeChanged", "SherlockHnS_TimerFont", RefreshTimerFont)
+
 -- Maiúsculas escritas à mão (string.upper não trata acentos)
 local labels   = {
     [ROUND_WAITING]  = "AGUARDANDO JOGADORES",
@@ -79,7 +89,7 @@ hook.Add("HUDPaint", "SherlockHnS_RoundHUD", function()
     if hasTimer then
         local secs = math.ceil(left)
         draw.SimpleText(string.format("%d:%02d", math.floor(secs / 60), secs % 60),
-            UI.Font(32, 800), cx, y + U(22), timeCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+            timerFont, cx, y + U(22), timeCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
 
         -- barra de progresso (esvazia conforme o tempo passa)
         local bx, by, bw, bh = x + U(14), y + h - U(10), w - U(28), U(4)
