@@ -3,13 +3,13 @@
 
 local SH       = SherlockHNS
 local UI       = SH.UI
-local COL_ACCENT = Color(210, 168, 40) -- fixed timer palette; no player color settings
+local C        = UI.Colors
 
 local COL_WARN = Color(255, 80, 70)
 local COL_LMS  = Color(255, 200, 60)
 local COL_BG   = Color(15, 15, 20, 225)
 
--- helpme.ttf is bundled in resource/fonts. Linux resolves custom fonts by filename.
+-- Bundled Help Me font. Linux resolves custom fonts by the filename.
 local TIMER_FAMILY = system.IsLinux() and "helpme" or "Help Me"
 local timerFont
 local function RefreshTimerFont()
@@ -18,48 +18,6 @@ local function RefreshTimerFont()
 end
 RefreshTimerFont()
 hook.Add("OnScreenSizeChanged", "SherlockHnS_TimerFont", RefreshTimerFont)
-
-local GRADIENT_PERIOD = 4 -- seconds for a complete left-right-left cycle
-local GRADIENT_SLICES = 24
-local gradientColor = Color(255, 255, 255)
-local function GradientColor(position, phase, accent, alpha)
-    local amount = math.Clamp(1 - math.abs(position - phase), 0, 1)
-    gradientColor.r = Lerp(amount, 255, accent.r)
-    gradientColor.g = Lerp(amount, 255, accent.g)
-    gradientColor.b = Lerp(amount, 255, accent.b)
-    gradientColor.a = alpha
-    return gradientColor
-end
-
--- Fixed number of clipped strips; no render targets, stencil or custom shaders.
-local function DrawGradientTime(text, cx, y, accent, alpha, phase)
-    surface.SetFont(timerFont)
-    local width, height = surface.GetTextSize(text)
-    local x, top = math.floor(cx - width / 2), math.floor(y)
-    local slices = math.max(1, math.min(GRADIENT_SLICES, math.ceil(width)))
-    for i = 0, slices - 1 do
-        local left = x + math.floor(width * i / slices)
-        local right = x + math.floor(width * (i + 1) / slices)
-        render.SetScissorRect(left, top, right, top + math.ceil(height), true)
-        surface.SetTextColor(GradientColor((i + 0.5) / slices, phase, accent, alpha))
-        surface.SetTextPos(x, top)
-        surface.DrawText(text)
-    end
-    render.SetScissorRect(0, 0, 0, 0, false)
-end
-
-local function DrawGradientBar(x, y, fullWidth, height, fraction, accent, phase)
-    local width = math.floor(fullWidth * fraction)
-    if width <= 0 then return end
-    local slices = math.max(1, math.min(GRADIENT_SLICES, width))
-    for i = 0, slices - 1 do
-        local left = math.floor(width * i / slices)
-        local right = math.floor(width * (i + 1) / slices)
-        -- Anchor the gradient to the full bar so shrinking does not change its speed.
-        surface.SetDrawColor(GradientColor((left + right) / (2 * fullWidth), phase, accent, 255))
-        surface.DrawRect(x + left, y, right - left, height)
-    end
-end
 
 -- Maiúsculas escritas à mão (string.upper não trata acentos)
 local labels   = {
@@ -111,11 +69,9 @@ hook.Add("HUDPaint", "SherlockHnS_RoundHUD", function()
     end
 
     local hasTimer = endAt > 0
-    local accent   = (state == ROUND_LMS) and COL_LMS or COL_ACCENT
+    local accent   = (state == ROUND_LMS) and COL_LMS or C.accent
     local warn     = hasTimer and left <= 10 and (state == ROUND_ACTIVE or state == ROUND_LMS or state == ROUND_PREP)
-    local timeAlpha = warn and (190 + 65 * math.sin(now * 10)) or 255
-    local timerAccent = warn and COL_WARN or accent
-    local gradientPhase = 0.5 - 0.5 * math.cos(RealTime() * math.pi * 2 / GRADIENT_PERIOD)
+    local timeCol  = warn and ColorAlpha(COL_WARN, 190 + 65 * math.sin(now * 10)) or color_white
 
     local cx       = ScrW() / 2
     local y        = UI.HUDY("round")
@@ -132,8 +88,8 @@ hook.Add("HUDPaint", "SherlockHnS_RoundHUD", function()
 
     if hasTimer then
         local secs = math.ceil(left)
-        DrawGradientTime(string.format("%d:%02d", math.floor(secs / 60), secs % 60),
-            cx, y + U(22), timerAccent, timeAlpha, gradientPhase)
+        draw.SimpleText(string.format("%d:%02d", math.floor(secs / 60), secs % 60),
+            timerFont, cx, y + U(22), timeCol, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
 
         -- barra de progresso (esvazia conforme o tempo passa)
         local bx, by, bw, bh = x + U(14), y + h - U(10), w - U(28), U(4)
@@ -141,7 +97,9 @@ hook.Add("HUDPaint", "SherlockHnS_RoundHUD", function()
         surface.DrawRect(bx, by, bw, bh)
 
         local frac = math.Clamp(left / total, 0, 1)
-        DrawGradientBar(bx, by, bw, bh, frac, timerAccent, gradientPhase)
+        local bc = warn and COL_WARN or accent
+        surface.SetDrawColor(bc.r, bc.g, bc.b, 255)
+        surface.DrawRect(bx, by, bw * frac, bh)
     end
 
     -- linha extra: vencedor ou último runner
