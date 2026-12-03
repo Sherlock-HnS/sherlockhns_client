@@ -1,6 +1,7 @@
 include("cl_ui.lua")
 include("cl_keybinds.lua")
 include("cl_round.lua")
+include("cl_results.lua")
 include("cl_admin.lua")
 include("cl_spectate.lua")
 include("cl_abilities.lua")

@@ -294,7 +294,7 @@ end
 -- HUD lanes: round 0-100; announcements 110-180; poll 190-230;
 -- mutation banners 250+, abilities bottom centre, party left, music bottom left.
 function UI.HUDY(lane)
-    local position = { round = 20, announce = 160, poll = 245, mutation = 310, status = 100 }
-    local minimum = { round = 8, announce = 125, poll = 205, mutation = 255, status = 60 }
+    local position = { round = 20, announce = 192, poll = 277, mutation = 342, status = 132 }
+    local minimum = { round = 8, announce = 141, poll = 221, mutation = 271, status = 76 }
     return math.max(minimum[lane] or 8, UI.Unit(position[lane] or 20))
 end
