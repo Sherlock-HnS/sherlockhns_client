@@ -52,33 +52,15 @@ local function AllPills()
 end
 
 local function Btn(parent, text, wide, fn)
-    local b = SherlockHNS.UI.Create("DButton", parent)
-    b:Dock(LEFT)
-    b:DockMargin(0, 0, 6, 0)
-    b:SetWide(wide)
-    b:SetText(text)
-    b.DoClick = fn
-    return b
+    return SherlockHNS.UI.Button(parent, text, fn, wide)
 end
 
 local function Row(parent)
-    local r = SherlockHNS.UI.Create("DPanel", parent)
-    SherlockHNS.UI.Flow(r)
-    r:Dock(BOTTOM)
-    r:DockMargin(0, 6, 0, 0)
-    r:SetTall(28)
-    r:SetPaintBackground(false)
-    return r
+    return SherlockHNS.UI.Row(parent)
 end
 
 local function Header(parent, text)
-    local l = SherlockHNS.UI.Create("DLabel", parent)
-    l:Dock(TOP)
-    l:DockMargin(0, 4, 0, 2)
-    l:SetTall(18)
-    l:SetFont("DermaDefaultBold")
-    l:SetText(text)
-    return l
+    return SherlockHNS.UI.Heading(parent, text)
 end
 
 -- Recria as linhas mantendo a seleção (pelo id)
@@ -438,6 +420,7 @@ function SherlockHNS.BuildKillersTab(sheet)
     sub:AddSheet("Fixados", BuildFixed(sub), "icon16/lock.png")
     sub:AddSheet("Fila de partners", BuildQueue(sub), "icon16/star.png")
     sub:AddSheet("Elegibilidade", BuildEligibility(sub), "icon16/user_delete.png")
+    SherlockHNS.UI.RememberSheet(sub, "admin/killers")
 
     -- atualiza enquanto a aba está visível
     local nextReq = 0

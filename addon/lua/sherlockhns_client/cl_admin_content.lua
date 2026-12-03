@@ -18,13 +18,7 @@ local function Send(act, tbl)
 end
 
 local function Btn(parent, text, wide, fn)
-    local b = SherlockHNS.UI.Create("DButton", parent)
-    b:Dock(LEFT)
-    b:DockMargin(0, 0, 6, 0)
-    b:SetWide(wide)
-    b:SetText(text)
-    b.DoClick = fn
-    return b
+    return SherlockHNS.UI.Button(parent, text, fn, wide)
 end
 
 -- o = { source() -> lista, label(item), titleHint, bodyHint, toFields(item) -> título, corpo,
@@ -50,19 +44,8 @@ local function Editor(parent, o)
     right:Dock(FILL)
     right:SetPaintBackground(false)
 
-    local row2 = SherlockHNS.UI.Create("DPanel", right)
-    SherlockHNS.UI.Flow(row2)
-    row2:Dock(BOTTOM)
-    row2:DockMargin(0, 6, 0, 0)
-    row2:SetTall(28)
-    row2:SetPaintBackground(false)
-
-    local row1 = SherlockHNS.UI.Create("DPanel", right)
-    SherlockHNS.UI.Flow(row1)
-    row1:Dock(BOTTOM)
-    row1:DockMargin(0, 6, 0, 0)
-    row1:SetTall(28)
-    row1:SetPaintBackground(false)
+    local row2 = SherlockHNS.UI.Row(right)
+    local row1 = SherlockHNS.UI.Row(right)
 
     local title = SherlockHNS.UI.Create("DTextEntry", right)
     title:Dock(TOP)
@@ -197,6 +180,7 @@ function SherlockHNS.BuildContentTab(sheet)
         fromFields = function(t, b) return { title = t, names = Lines(b) } end,
         publish    = function(list) Send(1, { credits = list }) end,
     }), "icon16/group.png")
+    SherlockHNS.UI.RememberSheet(sub, "admin/content")
 
     return root
 end

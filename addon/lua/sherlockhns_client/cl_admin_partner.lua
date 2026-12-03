@@ -38,23 +38,11 @@ local function ValidId(id)
 end
 
 local function Btn(parent, text, wide, fn)
-    local b = SherlockHNS.UI.Create("DButton", parent)
-    b:Dock(LEFT)
-    b:DockMargin(0, 0, 6, 0)
-    b:SetWide(wide)
-    b:SetText(text)
-    b.DoClick = fn
-    return b
+    return SherlockHNS.UI.Button(parent, text, fn, wide)
 end
 
-local function Row(parent, tall)
-    local r = SherlockHNS.UI.Create("DPanel", parent)
-    SherlockHNS.UI.Flow(r)
-    r:Dock(BOTTOM)
-    r:DockMargin(0, 6, 0, 0)
-    r:SetTall(tall or 28)
-    r:SetPaintBackground(false)
-    return r
+local function Row(parent)
+    return SherlockHNS.UI.Row(parent)
 end
 
 -- ============================================================
@@ -268,11 +256,8 @@ local function BuildCodes(parent)
     local uperply = Slider("Usos por jogador (quantas vezes cada um pode resgatar)", 1, 10, 1)
     local hours   = Slider("Validade em horas (0 = não expira)", 0, 720, 0)
 
-    local create  = SherlockHNS.UI.Create("DButton", pnl)
-    create:Dock(TOP)
-    create:DockMargin(0, 6, 0, 6)
-    create:SetTall(28)
-    create:SetText("Criar código")
+    local create  = SherlockHNS.UI.BlockButton(pnl, "Criar código")
+    create:DockMargin(0, SherlockHNS.UI.Metrics.gap, 0, SherlockHNS.UI.Metrics.gap)
     create.DoClick = function()
         SendAdmin(ADM.CREATE_CODE, function()
             net.WriteString(string.Trim(entry:GetValue()))
@@ -356,18 +341,12 @@ local function BuildLimits(parent)
     local scroll = SherlockHNS.UI.Create("DScrollPanel", pnl)
     scroll:Dock(FILL)
 
-    for _, g in ipairs(P.Groups) do
-        local head = SherlockHNS.UI.Create("DLabel", scroll)
-        head:Dock(TOP)
-        head:DockMargin(0, 10, 0, 4)
-        head:SetTall(20)
-        head:SetFont("DermaDefaultBold")
-        head:SetDark(true)
-        head:SetText(g.title)
+    for index, g in ipairs(P.Groups) do
+        local body = SherlockHNS.UI.Section(scroll, "admin/partner/" .. g.id, g.title, index == 1)
 
         for _, t in ipairs(P.Toggles) do
             if t.group == g.id then
-                local c = SherlockHNS.UI.Create("DCheckBoxLabel", scroll)
+                local c = SherlockHNS.UI.Create("DCheckBoxLabel", body)
                 c:Dock(TOP)
                 c:DockMargin(0, 0, 0, 6)
                 c:SetText(t.label)
@@ -382,9 +361,9 @@ local function BuildLimits(parent)
 
         for _, s in ipairs(P.Settings) do
             if s.group == g.id then
-                local sl = SherlockHNS.UI.Create("DNumSlider", scroll)
+                local sl = SherlockHNS.UI.Create("DNumSlider", body)
                 sl:Dock(TOP)
-                sl:DockMargin(0, 0, 16, 4)
+                sl:DockMargin(0, 0, 0, 6)
                 sl:SetText(s.label)
                 sl:SetDark(true)
                 sl:SetMin(s.min)
@@ -435,6 +414,7 @@ function SherlockHNS.BuildPartnerTab(sheet)
     end
 
     sub:AddSheet("Limites", BuildLimits(sub), "icon16/cog.png")
+    SherlockHNS.UI.RememberSheet(sub, "admin/partner")
 
     return root
 end

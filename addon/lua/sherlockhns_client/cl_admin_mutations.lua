@@ -69,12 +69,8 @@ function SherlockHNS.BuildMutationsTab(sheet)
             .. "   |   Próxima rodada: " .. (#queued > 0 and table.concat(queued, ", ") or "sorteio normal"))
     end
 
-    local stop = SherlockHNS.UI.Create("DButton", pnl)
-    stop:Dock(BOTTOM)
-    stop:DockMargin(0, 6, 0, 0)
-    stop:SetTall(28)
-    stop:SetText("Encerrar mutações / limpar agendamento")
-    stop.DoClick = function() SendAction("mut_stop") end
+    SherlockHNS.UI.BlockButton(pnl, "Encerrar mutações / limpar agendamento",
+        function() SendAction("mut_stop") end, BOTTOM)
 
     local scroll = SherlockHNS.UI.Create("DScrollPanel", pnl)
     scroll:Dock(FILL)
@@ -82,16 +78,17 @@ function SherlockHNS.BuildMutationsTab(sheet)
     scroll:GetCanvas().Paint = function(_, w, h) draw.RoundedBox(0, 0, 0, w, h, SherlockHNS.UI.Colors.background) end
 
     -- teto de mutações simultâneas no sorteio
-    AddSlider(scroll, M.MaxSetting)
+    AddSlider(SherlockHNS.UI.Section(scroll, "admin/mutations/draw", "Sorteio", true), M.MaxSetting)
 
     for _, def in ipairs(M.List) do
-        local head = SherlockHNS.UI.Create("DLabel", scroll)
-        head:Dock(TOP)
-        head:DockMargin(0, 14, 0, 2)
-        head:SetTall(22)
-        head:SetFont("DermaDefaultBold")
-        head:SetDark(true)
-        head:SetText(def.name .. "  -  " .. def.desc)
+        local body = SherlockHNS.UI.Section(scroll, "admin/mutations/" .. def.id, def.name, false)
+
+        local desc = SherlockHNS.UI.Create("DLabel", body)
+        desc:Dock(TOP)
+        desc:DockMargin(0, 0, 0, SherlockHNS.UI.Metrics.gap)
+        desc:SetWrap(true)
+        desc:SetAutoStretchVertical(true)
+        desc:SetText(def.desc)
 
         -- indicação de incompatibilidade
         local conflicts = M.ConflictList(def.id)
@@ -99,7 +96,7 @@ function SherlockHNS.BuildMutationsTab(sheet)
             local names = {}
             for _, id in ipairs(conflicts) do names[#names + 1] = M.ById[id].name end
 
-            local warn = SherlockHNS.UI.Create("DLabel", scroll)
+            local warn = SherlockHNS.UI.Create("DLabel", body)
             warn:Dock(TOP)
             warn:DockMargin(0, 0, 0, 4)
             warn:SetTall(18)
@@ -107,7 +104,7 @@ function SherlockHNS.BuildMutationsTab(sheet)
             warn:SetText("Incompatível com: " .. table.concat(names, ", "))
         end
 
-        local on = SherlockHNS.UI.Create("DCheckBoxLabel", scroll)
+        local on = SherlockHNS.UI.Create("DCheckBoxLabel", body)
         on:Dock(TOP)
         on:DockMargin(0, 0, 0, 6)
         on:SetText("Habilitada no sorteio")
@@ -118,14 +115,10 @@ function SherlockHNS.BuildMutationsTab(sheet)
         end
 
         -- chance individual + sliders próprios
-        AddSlider(scroll, def.chanceSetting)
-        for _, s in ipairs(def.settings or {}) do AddSlider(scroll, s) end
+        AddSlider(body, def.chanceSetting)
+        for _, s in ipairs(def.settings or {}) do AddSlider(body, s) end
 
-        local force = SherlockHNS.UI.Create("DButton", scroll)
-        force:Dock(TOP)
-        force:DockMargin(0, 2, 16, 0)
-        force:SetTall(26)
-        force.DoClick = function() SendAction("mut_" .. def.id) end
+        local force = SherlockHNS.UI.BlockButton(body, "", function() SendAction("mut_" .. def.id) end)
 
         local lastTxt
         function force:Think()
@@ -147,11 +140,7 @@ function SherlockHNS.BuildMutationsTab(sheet)
             self:SetEnabled(enabled)
         end
 
-        local sched = SherlockHNS.UI.Create("DButton", scroll)
-        sched:Dock(TOP)
-        sched:DockMargin(0, 2, 16, 0)
-        sched:SetTall(26)
-        sched.DoClick = function() SendAction("mutsched_" .. def.id) end
+        local sched = SherlockHNS.UI.BlockButton(body, "", function() SendAction("mutsched_" .. def.id) end)
 
         local lastSchedTxt
         function sched:Think()
@@ -197,7 +186,7 @@ function SherlockHNS.BuildMutationsTab(sheet)
     local search = SherlockHNS.UI.Create("DTextEntry", weaponsPanel)
     search:Dock(TOP)
     search:DockMargin(0, 0, 0, 8)
-    search:SetTall(28)
+    search:SetTall(SherlockHNS.UI.Metrics.button)
     search:SetPlaceholderText("Buscar arma ou classe...")
 
     local lists = SherlockHNS.UI.Create("DPanel", weaponsPanel)
@@ -217,19 +206,9 @@ function SherlockHNS.BuildMutationsTab(sheet)
     selected:AddColumn("Loadout Juggernaut")
     selected:AddColumn("Classe")
 
-    local actions = SherlockHNS.UI.Create("DPanel", weaponsPanel)
-    SherlockHNS.UI.Flow(actions)
-    actions:Dock(BOTTOM)
-    actions:DockMargin(0, 8, 0, 0)
-    actions:SetTall(30)
-    actions:SetPaintBackground(false)
+    local actions = SherlockHNS.UI.Row(weaponsPanel)
     local function Button(label, callback)
-        local button = SherlockHNS.UI.Create("DButton", actions)
-        button:Dock(LEFT)
-        button:DockMargin(0, 0, 6, 0)
-        button:SetWide(label == "Aplicar alterações" and 170 or 210)
-        button:SetText(label)
-        button.DoClick = callback
+        SherlockHNS.UI.Button(actions, label, callback)
     end
 
     local catalog = {}
@@ -310,6 +289,7 @@ function SherlockHNS.BuildMutationsTab(sheet)
         end
     end
     tabs:AddSheet("Armas Juggernaut", weaponsPanel, "icon16/gun.png")
+    SherlockHNS.UI.RememberSheet(tabs, "admin/mutations")
 
     return root
 end

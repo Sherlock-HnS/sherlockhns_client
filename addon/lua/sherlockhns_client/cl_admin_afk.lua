@@ -25,18 +25,14 @@ function SherlockHNS.BuildAfkTab(sheet)
         "não entra no sorteio de killers. Se um killer ficar AFK na preparação ou na rodada, os runners " ..
         "vivos votam em quem assume (F6 quero / F7 não quero).")
 
-    for _, g in ipairs(AFK.Groups) do
-        local head = SherlockHNS.UI.Create("DLabel", pnl)
-        head:Dock(TOP)
-        head:DockMargin(0, 14, 0, 4)
-        head:SetTall(20)
-        head:SetFont("DermaDefaultBold")
-        head:SetDark(true)
-        head:SetText(g.title)
+    hint:DockMargin(0, 0, 0, SherlockHNS.UI.Metrics.pad)
+
+    for index, g in ipairs(AFK.Groups) do
+        local body = SherlockHNS.UI.Section(pnl, "admin/afk/" .. g.id, g.title, index == 1)
 
         for _, t in ipairs(AFK.Toggles) do
             if t.group == g.id then
-                local c = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
+                local c = SherlockHNS.UI.Create("DCheckBoxLabel", body)
                 c:Dock(TOP)
                 c:DockMargin(0, 0, 0, 6)
                 c:SetText(t.label)
@@ -49,9 +45,9 @@ function SherlockHNS.BuildAfkTab(sheet)
 
         for _, s in ipairs(AFK.Settings) do
             if s.group == g.id then
-                local sl = SherlockHNS.UI.Create("DNumSlider", pnl)
+                local sl = SherlockHNS.UI.Create("DNumSlider", body)
                 sl:Dock(TOP)
-                sl:DockMargin(0, 0, 16, 4)
+                sl:DockMargin(0, 0, 0, 6)
                 sl:SetText(s.label)
                 sl:SetDark(true)
                 sl:SetMin(s.min)
@@ -71,15 +67,9 @@ function SherlockHNS.BuildAfkTab(sheet)
     -- ===== Controle manual =====
     local ACT = AFK.ACT
 
-    local head = SherlockHNS.UI.Create("DLabel", pnl)
-    head:Dock(TOP)
-    head:DockMargin(0, 18, 0, 4)
-    head:SetTall(20)
-    head:SetFont("DermaDefaultBold")
-    head:SetDark(true)
-    head:SetText("Controle manual")
+    local manual = SherlockHNS.UI.Section(pnl, "admin/afk/manual", "Controle manual", true)
 
-    local list = SherlockHNS.UI.Create("DListView", pnl)
+    local list = SherlockHNS.UI.Create("DListView", manual)
     list:Dock(TOP)
     list:SetTall(260)
     list:SetMultiSelect(true)
@@ -120,19 +110,11 @@ function SherlockHNS.BuildAfkTab(sheet)
         end
     end
 
-    local row = SherlockHNS.UI.Create("DPanel", pnl)
-    SherlockHNS.UI.Flow(row)
-    row:Dock(TOP)
-    row:DockMargin(0, 6, 0, 0)
-    row:SetTall(28)
-    row:SetPaintBackground(false)
+    local row = SherlockHNS.UI.Row(manual, TOP)
+    row:DockMargin(0, SherlockHNS.UI.Metrics.gap, 0, 0)
 
-    local function Btn(text, wide, act)
-        local b = SherlockHNS.UI.Create("DButton", row)
-        b:Dock(LEFT)
-        b:DockMargin(0, 0, 6, 0)
-        b:SetWide(wide)
-        b:SetText(text)
+    local function Btn(text, act)
+        local b = SherlockHNS.UI.Button(row, text)
         b.DoClick = function()
             for _, line in ipairs(list:GetSelected()) do
                 if IsValid(line.ply) then
@@ -145,9 +127,9 @@ function SherlockHNS.BuildAfkTab(sheet)
         end
     end
 
-    Btn("Marcar AFK", 130, ACT.FLAG)
-    Btn("Devolver à partida", 160, ACT.CLEAR)
-    Btn("Alternar isenção", 150, ACT.EXEMPT)
+    Btn("Marcar AFK", ACT.FLAG)
+    Btn("Devolver à partida", ACT.CLEAR)
+    Btn("Alternar isenção", ACT.EXEMPT)
 
     return pnl
 end
