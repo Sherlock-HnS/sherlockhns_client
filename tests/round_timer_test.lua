@@ -34,7 +34,7 @@ local paint=hooks.SherlockHnS_RoundHUD
 paint()
 assert(calls[1].text=='EM ANDAMENTO' and fonts[calls[1].font].family=='Help Me')
 assert(calls[2].text=='04:50' and calls[3].text=='.59')
-assert(fonts[calls[2].font].size==54 and fonts[calls[3].font].size==25)
+assert(fonts[calls[2].font].size==48 and fonts[calls[3].font].size==22)
 assert(calls[3].y>calls[2].y and calls[3].x>calls[2].x)
 for _,case in ipairs({{60,'01:00','.00'},{59.99,'00:59','.99'},{0,'00:00','.00'},{-1,'00:00','.00'}}) do
  left=case[1]; calls={}; if left<=0 then left=0.00001 end;paint()
@@ -43,5 +43,5 @@ end
 state=ROUND_PREP;left=20;calls={};paint()
 assert(calls[1].text=='PREPARAÇÃO' and fonts[calls[1].font].family=='Help Me')
 width,height=1280,720;hooks.SherlockHnS_TimerFont();calls={};paint()
-assert(fonts[calls[2].font].size==36 and fonts[calls[3].font].size==17)
+assert(fonts[calls[2].font].size==32 and fonts[calls[3].font].size==15)
 print('PASS: enlarged Help Me timer, two-digit hundredths, rollovers, preparation and resize')

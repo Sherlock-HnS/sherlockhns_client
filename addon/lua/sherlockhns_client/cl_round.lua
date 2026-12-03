@@ -14,9 +14,9 @@ local TIMER_FAMILY = system.IsLinux() and "helpme" or "Help Me"
 local timerFont, fractionFont, stateFont
 local function RefreshTimerFont()
     local scale = math.min(ScrW() / 1920, ScrH() / 1080)
-    timerFont = UI.FontPixels(math.max(1, math.Round(54 * scale)), 500, TIMER_FAMILY)
-    fractionFont = UI.FontPixels(math.max(1, math.Round(25 * scale)), 500, TIMER_FAMILY)
-    stateFont = UI.FontPixels(math.max(1, math.Round(21 * scale)), 500, TIMER_FAMILY)
+    timerFont = UI.FontPixels(math.max(1, math.Round(48 * scale)), 500, TIMER_FAMILY)
+    fractionFont = UI.FontPixels(math.max(1, math.Round(22 * scale)), 500, TIMER_FAMILY)
+    stateFont = UI.FontPixels(math.max(1, math.Round(19 * scale)), 500, TIMER_FAMILY)
 end
 RefreshTimerFont()
 hook.Add("OnScreenSizeChanged", "SherlockHnS_TimerFont", RefreshTimerFont)
@@ -77,8 +77,8 @@ hook.Add("HUDPaint", "SherlockHnS_RoundHUD", function()
 
     local cx       = ScrW() / 2
     local y        = UI.HUDY("round")
-    local w        = math.min(U(300), ScrW() - 32)
-    local h        = hasTimer and U(102) or U(46)
+    local w        = math.min(U(284), ScrW() - 32)
+    local h        = hasTimer and U(92) or U(42)
     local x        = cx - w / 2
 
     Pill(x, y, w, h, warn and COL_WARN or accent)
@@ -99,7 +99,7 @@ hook.Add("HUDPaint", "SherlockHnS_RoundHUD", function()
         surface.SetFont(fractionFont)
         local smallW, smallH = surface.GetTextSize(fraction)
         local tx = cx - (mainW + U(4) + smallW) / 2
-        local ty = y + U(30)
+        local ty = y + U(28)
         draw.SimpleText(main, timerFont, tx, ty, timeCol, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
         draw.SimpleText(fraction, fractionFont, tx + mainW + U(4), ty + mainH - smallH - U(4),
             timeCol, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
@@ -128,7 +128,7 @@ hook.Add("HUDPaint", "SherlockHnS_RoundHUD", function()
     end
 
     if extra then
-        local ew, eh = math.min(U(300), ScrW() - 32), U(32)
+        local ew, eh = w, U(32)
         local ey = y + h + U(6)
         Pill(cx - ew / 2, ey, ew, eh, extraCol)
 
