@@ -1,15 +1,17 @@
--- Tela de entrada: ao terminar de carregar, o jogo fica alguns segundos sem
--- desenhar e a tela aparece preta. Mostra um aviso antes disso, para ele ficar
--- na tela durante a parada, e some quando o menu abre.
+-- Tela de entrada: ao terminar de carregar, o wOS DynaBase para de desenhar o
+-- mapa e recarrega os modelos, o que deixa a tela preta por alguns segundos.
+-- Mostra um aviso por cima durante esse tempo.
+--
+-- NÃO usar o hook RenderScene aqui: o DynaBase depende dele para aplicar as
+-- animações. Se outro hook responder antes, as animações não são aplicadas.
 
 if IsValid(LocalPlayer()) then return end -- recarregamento de Lua no meio do jogo
 
-local ID          = "SherlockHNS_Entrada"
-local SKIP_FRAMES = 2  -- primeiros frames sem o mundo, para o aviso aparecer antes
-local MAX_TIME    = 12 -- segundos depois do primeiro frame: nunca fica mais que isso
+local ID       = "SherlockHNS_Entrada"
+local MAX_TIME = 12 -- segundos depois do primeiro frame: nunca fica mais que isso
 
 local SysTime = SysTime
-local frames, started = 0, nil
+local started
 
 surface.CreateFont("SherlockHNS_EntradaTitulo",
     { font = "Roboto", size = math.max(32, math.floor(ScrH() / 16)), weight = 800, extended = true })
@@ -30,29 +32,35 @@ local function Draw()
         COL_TEXT, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 end
 
-local function Done()
-    hook.Remove("RenderScene", ID)
-    hook.Remove("DrawOverlay", ID)
+-- o DynaBase ainda está aplicando as animações?
+local function Busy()
+    local base = wOS and wOS.DynaBase
+    if not base then return false end
+    return base.ReloadModelBool == true or (base.ResumeRendering or 0) >= CurTime()
 end
 
-hook.Add("RenderScene", ID, function()
+local function Done()
+    hook.Remove("Think", ID)
+    hook.Remove("PostRender", ID)
+end
+
+-- nenhum destes hooks pode retornar valor
+hook.Add("Think", ID, function()
     started = started or SysTime()
-    if frames >= SKIP_FRAMES then return end
-    frames = frames + 1
+end)
+
+-- PostRender roda mesmo quando outro addon impede o desenho do mapa
+hook.Add("PostRender", ID, function()
+    if not started then return end
+
+    local SH = SherlockHNS
+    local menu = SH and SH.IsMenuOpen and SH.IsMenuOpen()
+    if (menu and not Busy()) or SysTime() - started > MAX_TIME then
+        Done()
+        return
+    end
 
     cam.Start2D()
     Draw()
     cam.End2D()
-    return true -- não desenha o mundo neste frame
-end)
-
-hook.Add("DrawOverlay", ID, function()
-    if not started then return end
-
-    local SH = SherlockHNS
-    if (SH and SH.IsMenuOpen and SH.IsMenuOpen()) or SysTime() - started > MAX_TIME then
-        Done()
-        return
-    end
-    Draw()
 end)
