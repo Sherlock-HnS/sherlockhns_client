@@ -225,11 +225,11 @@ hook.Add("HUDPaint", "SherlockHNS_HeartbeatVignette", function()
 
     local since = CurTime() - lastBeat
     local pulse = math.max(0, 1 - since * 3.5) -- decai rápido depois da batida
-    local alpha = (30 + 130 * pulse) * intensity
+    local alpha = (12 + 53 * pulse) * intensity -- discreto: não pode atrapalhar a visão
     if alpha < 1 then return end
 
     local w, h = ScrW(), ScrH()
-    local sx, sy = w * 0.22, h * 0.28
+    local sx, sy = w * 0.15, h * 0.18
 
     surface.SetDrawColor(160, 0, 0, alpha)
     surface.SetMaterial(MAT_L); surface.DrawTexturedRect(0, 0, sx, h)
