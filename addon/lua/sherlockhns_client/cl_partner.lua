@@ -51,13 +51,17 @@ end)
 
 local function BuildCharacter(parent, ui)
     local U, F = ui.U, ui.F
+    local cardW, gap = U(140), U(8)
+    local inset, picture, caption = U(6), U(94), U(32)
+    local cardH = inset + picture + caption
     local strip = vgui.Create("DPanel", parent)
     strip:Dock(TOP)
-    strip:SetTall(U(134))
+    strip:DockMargin(0, 0, U(16), 0)
+    strip:SetTall(cardH + U(22))
     strip:SetPaintBackground(false)
     local grid = vgui.Create("DPanel", strip)
     grid:SetPaintBackground(false)
-    grid:SetTall(U(112))
+    grid:SetTall(cardH)
     local bar = vgui.Create("DSlider", strip)
     bar:SetTrapInside(true)
     bar:SetSlideX(0)
@@ -72,7 +76,7 @@ local function BuildCharacter(parent, ui)
     end
     bar.OnValueChanged = function(_, x) scroll(x) end
     strip.PerformLayout = function(_, w)
-        bar:SetPos(0, U(118))
+        bar:SetPos(0, cardH + U(6))
         bar:SetSize(w, U(12))
         bar:SetVisible(grid:GetWide() > w)
         bar.Knob:SetSize(math.Clamp(w*w/math.max(1,grid:GetWide()), math.min(U(24),w), w), U(12))
@@ -103,18 +107,23 @@ local function BuildCharacter(parent, ui)
         for i, row in ipairs(rows) do
             local id, label = row.id, row.label
             local card = self:Add("DButton")
-            card:SetSize(U(122), U(112))
-            card:SetPos((i-1)*(U(122)+U(8)), 0)
+            card:SetSize(cardW, cardH)
+            card:SetPos((i - 1) * (cardW + gap), 0)
             card:SetText("")
             card:SetTooltip(label)
             if id ~= "" then
                 local pic = vgui.Create("DImage", card)
-                pic:SetPos(U(4), U(3))
-                pic:SetSize(U(114), U(78))
-                pic:SetKeepAspect(true)
                 pic:SetImage("pills/" .. id .. ".png", "icon16/user.png")
+                local mat = pic:GetMaterial()
+                local mw, mh = math.max(1, mat:Width()), math.max(1, mat:Height())
+                local scale = picture / math.max(mw, mh)
+                local pw, ph = math.max(1, math.Round(mw * scale)), math.max(1, math.Round(mh * scale))
+                pic:SetSize(pw, ph)
+                pic:SetPos(math.floor((cardW - pw) / 2), inset + math.floor((picture - ph) / 2))
                 pic:SetMouseInputEnabled(false)
             end
+            local font = F(19)
+            local captionText = SherlockHNS.UI.Fit(label, font, cardW - 2 * inset)
             card.Paint = function(btn, w, h)
                 local current = mainPill:GetString()
                 local active = id == (allowed[current] and current or "")
@@ -124,21 +133,20 @@ local function BuildCharacter(parent, ui)
                     surface.DrawOutlinedRect(0, 0, w, h, U(2))
                 end
                 if id == "" then
-                    draw.SimpleText("?", F(42), w / 2, h * .37, ui.accent, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                    draw.SimpleText("?", F(42), w / 2, inset + picture / 2, ui.accent, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
                 end
-                local font = F(15)
-                draw.SimpleText(SherlockHNS.UI.Fit(label, font, w - U(10)), font, w / 2, h - U(15),
+                draw.SimpleText(captionText, font, w / 2, h - caption / 2,
                     active and ui.accent or color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
             end
             card.DoClick = function() mainPill:SetString(id) end
         end
-        self:SetWide(#rows * (U(122)+U(8)) - U(8))
+        self:SetWide(#rows * (cardW + gap) - gap)
         if #ids == 0 then
             local empty = self:Add("DLabel")
             empty:SetText("Nenhuma pill liberada.")
             empty:SizeToContents()
-            empty:SetPos(U(132), U(44))
-            self:SetWide(U(132) + empty:GetWide())
+            empty:SetPos(cardW + gap, U(44))
+            self:SetWide(cardW + gap + empty:GetWide())
         end
         strip:InvalidateLayout(true)
     end
@@ -226,8 +234,9 @@ function P.BuildTab(parent, ui)
     Info("Tema que toca para todos quando você é o último sobrevivente.")
     local theme = SherlockHNS.UI.Create("DComboBox", target)
     theme:Dock(TOP)
-    theme:SetTall(UU(36))
-    theme:SetFont(F(17))
+    theme:DockMargin(0, 0, UU(16), 0)
+    theme:SetTall(UU(40))
+    theme:SetFont(F(22))
     theme:SetSortItems(false)
     theme:AddChoice("Aleatório", "")
     theme:SetValue("Aleatório")
@@ -236,6 +245,39 @@ function P.BuildTab(parent, ui)
             theme:AddChoice(track.name, track.id)
             if track.id == lmsTheme:GetString() then theme:SetValue(track.name) end
         end
+    end
+    function theme:OnMenuOpened(menu)
+        local width, rowH = self:GetWide(), UU(35)
+        local font, colors = F(20), SherlockHNS.UI.Colors
+        local selected = self:GetText()
+        menu:SetMaxHeight(math.min(rowH * 8, math.floor(ScrH() * .42)))
+        for _, option in ipairs(menu:GetCanvas():GetChildren()) do
+            local title = option:GetText()
+            local active = title == selected
+            local display = SherlockHNS.UI.Fit(title, font, width - UU(48))
+            option:SetTooltip(title)
+            option:SetFont(font)
+            -- DMenuOption normally forces its height back to 22 pixels on layout.
+            option.PerformLayout = baseclass.Get("DButton").PerformLayout
+            option:SetSize(width, rowH)
+            option.Paint = function(row, w, h)
+                if active or row:IsHovered() then
+                    draw.RoundedBox(UU(3), 0, 0, w, h, colors.raised)
+                end
+                if active then
+                    surface.SetDrawColor(colors.accent)
+                    surface.DrawRect(0, 0, UU(3), h)
+                end
+                draw.SimpleText(display, font, UU(14), h / 2, active and colors.accent or colors.text,
+                    TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                return true
+            end
+        end
+        menu:InvalidateLayout(true)
+        local x, top = self:LocalToScreen(0, 0)
+        local below = top + self:GetTall()
+        local y = below + menu:GetTall() <= ScrH() and below or math.max(0, top - menu:GetTall())
+        menu:SetPos(x, y)
     end
     theme.OnSelect = function(_, _, _, id) lmsTheme:SetString(id) end
 
