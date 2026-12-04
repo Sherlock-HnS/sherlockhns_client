@@ -126,7 +126,8 @@ local function BuildCharacter(parent, ui)
             local captionText = SherlockHNS.UI.Fit(label, font, cardW - 2 * inset)
             card.Paint = function(btn, w, h)
                 local current = mainPill:GetString()
-                local active = id == (allowed[current] and current or "")
+                local usable = allowed[current] and not SherlockHNS.Exclusive.PillLocked(current)
+                local active = id == (usable and current or "")
                 draw.RoundedBox(U(4), 0, 0, w, h, btn:IsHovered() and Color(48, 48, 53) or Color(32, 32, 37))
                 if active then
                     surface.SetDrawColor(ui.accent)
@@ -138,7 +139,25 @@ local function BuildCharacter(parent, ui)
                 draw.SimpleText(captionText, font, w / 2, h - caption / 2,
                     active and ui.accent or color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
             end
-            card.DoClick = function() mainPill:SetString(id) end
+            -- selo de exclusiva; para quem não é partner o card fica escurecido
+            card.PaintOver = function(_, w, h)
+                if not SherlockHNS.Exclusive.Pills[id] then return end
+                if SherlockHNS.Exclusive.PillLocked(id) then
+                    draw.RoundedBox(U(4), 0, 0, w, h, Color(0, 0, 0, 165))
+                end
+                local badge = F(15)
+                draw.RoundedBox(U(3), inset, inset, w - 2 * inset, U(22), Color(20, 20, 24, 230))
+                draw.SimpleText("★ SÓ PARTNER", badge, w / 2, inset + U(11), ui.accent,
+                    TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            end
+            card.DoClick = function()
+                if SherlockHNS.Exclusive.PillLocked(id) then
+                    notification.AddLegacy("Essa pill é exclusiva para partners.", NOTIFY_ERROR, 4)
+                    surface.PlaySound("buttons/button10.wav")
+                    return
+                end
+                mainPill:SetString(id)
+            end
         end
         self:SetWide(#rows * (cardW + gap) - gap)
         if #ids == 0 then
@@ -164,6 +183,7 @@ local function BuildCharacter(parent, ui)
         end
         net.Start(catalogNet)
         net.SendToServer()
+        SherlockHNS.Exclusive.Request()
     end
 end
 
@@ -238,12 +258,35 @@ function P.BuildTab(parent, ui)
     theme:SetTall(UU(40))
     theme:SetFont(F(22))
     theme:SetSortItems(false)
-    theme:AddChoice("Aleatório", "")
-    theme:SetValue("Aleatório")
-    for _, track in ipairs(SherlockHNS.LMS.Playlist) do
-        if track.id then
-            theme:AddChoice(track.name, track.id)
-            if track.id == lmsTheme:GetString() then theme:SetValue(track.name) end
+    local Exclusive = SherlockHNS.Exclusive
+    -- refeita quando o admin muda os exclusivos (e quando o status de partner muda)
+    local function FillThemes()
+        if not IsValid(theme) then return end
+        theme:Clear()
+        theme:AddChoice("Aleatório", "")
+        theme:SetValue("Aleatório")
+        for _, track in ipairs(SherlockHNS.LMS.Playlist) do
+            if track.id then
+                local label = track.name
+                if Exclusive.Tracks[track.id] then
+                    label = "★ " .. label .. (Exclusive.TrackLocked(track.id) and " (só partner)" or " (partner)")
+                end
+                theme:AddChoice(label, track.id)
+                if track.id == lmsTheme:GetString() and not Exclusive.TrackLocked(track.id) then
+                    theme:SetValue(label)
+                end
+            end
+        end
+    end
+    FillThemes()
+    hook.Add("SherlockHNS_ExclusiveUpdated", theme, FillThemes)
+    local nextPartnerCheck, wasPartner = 0, P.IsPartner(lp)
+    function theme:Think()
+        if CurTime() < nextPartnerCheck then return end
+        nextPartnerCheck = CurTime() + 1
+        if P.IsPartner(lp) ~= wasPartner then
+            wasPartner = not wasPartner
+            FillThemes()
         end
     end
     function theme:OnMenuOpened(menu)
@@ -279,8 +322,20 @@ function P.BuildTab(parent, ui)
         local y = below + menu:GetTall() <= ScrH() and below or math.max(0, top - menu:GetTall())
         menu:SetPos(x, y)
     end
-    theme.OnSelect = function(_, _, _, id) lmsTheme:SetString(id) end
-    SherlockHNS.LMS.AddPreviewButton(target, ui, function() return lmsTheme:GetString() end)
+    theme.OnSelect = function(_, _, _, id)
+        if Exclusive.TrackLocked(id) then
+            notification.AddLegacy("Essa música é exclusiva para partners.", NOTIFY_ERROR, 4)
+            surface.PlaySound("buttons/button10.wav")
+            FillThemes() -- volta para a escolha anterior
+            return
+        end
+        lmsTheme:SetString(id)
+    end
+    SherlockHNS.LMS.AddPreviewButton(target, ui, function()
+        local id = lmsTheme:GetString()
+        return Exclusive.TrackLocked(id) and "" or id
+    end)
+    Exclusive.Request()
 
     -- resposta do servidor (código, revive, fila)
     Live(F(18), function()

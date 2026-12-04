@@ -589,6 +589,13 @@ local function BuildNav()
                     build = function(p) return S.BuildPartnerTab(p) end
                 },
                 {
+                    id = "Exclusivos",
+                    label = "Exclusivos Partner",
+                    icon = "icon16/lock.png",
+                    keys = "pill lms música partner vip exclusivo bloquear",
+                    build = function(p) return S.BuildExclusiveTab(p) end
+                },
+                {
                     id = "Tags",
                     label = "Tags",
                     icon = "icon16/tag_blue.png",
