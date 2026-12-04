@@ -1,4 +1,5 @@
 include("cl_carga.lua") -- primeiro: mede o carregamento (diagnóstico opcional)
+include("cl_entrada.lua") -- tela "Carregando" na entrada
 include("cl_ui.lua")
 include("cl_keybinds.lua")
 include("cl_round.lua")
