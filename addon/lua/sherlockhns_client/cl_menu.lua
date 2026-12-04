@@ -485,6 +485,21 @@ local function DrawYouTubeIcon(cx, cy, s, bg)
     })
 end
 
+-- Seta para baixo entrando numa bandeja (coleção para baixar)
+local function DrawDownloadIcon(cx, cy, s)
+    draw.NoTexture()
+    surface.SetDrawColor(255, 255, 255, 255)
+    surface.DrawRect(cx - 2.5 * s, cy - 11 * s, 5 * s, 10 * s)
+    surface.DrawPoly({
+        { x = cx - 8 * s, y = cy - 2 * s },
+        { x = cx + 8 * s, y = cy - 2 * s },
+        { x = cx, y = cy + 6 * s },
+    })
+    surface.DrawRect(cx - 10 * s, cy + 8 * s, 20 * s, 3 * s)
+    surface.DrawRect(cx - 10 * s, cy + 3 * s, 3 * s, 5 * s)
+    surface.DrawRect(cx + 7 * s, cy + 3 * s, 3 * s, 5 * s)
+end
+
 local LINKS = {
     {
         name = "Discord", tip = "Entrar no Discord do Sherlock HnS",
@@ -501,6 +516,11 @@ local LINKS = {
         url = "https://www.youtube.com/@SherlockVitinho",
         color = Color(220, 36, 31), icon = DrawYouTubeIcon,
     },
+    {
+        name = "Coleção", tip = "Coleção do servidor na Steam, para baixar os addons",
+        url = "https://steamcommunity.com/sharedfiles/filedetails/?id=3812941081",
+        color = Color(28, 126, 190), icon = DrawDownloadIcon,
+    },
 }
 
 -- O GMod não deixa abrir o navegador do computador: o clique copia o link
@@ -512,10 +532,11 @@ local function OpenLink(link)
 end
 
 -- Fica no canto superior direito. A área de conteúdo termina pelo menos U(320)
--- antes da borda da tela, então o cartão de U(300) não cobre as abas.
+-- antes da borda da tela, então o cartão (duas colunas) não cobre as abas.
 local function AddLinkCard(parent)
-    local pad, column = U(12), U(92)
-    local cardW, cardH = column * #LINKS + pad * 2, U(136)
+    local pad, column, row, perRow = U(12), U(100), U(116), 2
+    local cardW = column * perRow + pad * 2
+    local cardH = row * math.ceil(#LINKS / perRow) + U(18)
 
     local card = SherlockHNS.UI.Create("DPanel", parent)
     card:SetSize(cardW, cardH)
@@ -529,8 +550,8 @@ local function AddLinkCard(parent)
     local size = U(72)
     for i, link in ipairs(LINKS) do
         local btn = SherlockHNS.UI.Create("DButton", card)
-        btn:SetPos(pad + (i - 1) * column, U(10))
-        btn:SetSize(column, cardH - U(18))
+        btn:SetPos(pad + ((i - 1) % perRow) * column, U(10) + math.floor((i - 1) / perRow) * row)
+        btn:SetSize(column, row)
         btn:SetText("")
         btn:SetTooltip(link.tip)
         btn.hover = 0
@@ -547,7 +568,7 @@ local function AddLinkCard(parent)
             link.icon(w / 2, y + size / 2, size / 32, link.color)
 
             local copied = self.copiedUntil > RealTime()
-            draw.SimpleText(copied and "Copiado!" or link.name, F(18), w / 2, h - U(16),
+            draw.SimpleText(copied and "Copiado!" or link.name, F(18), w / 2, h - U(18),
                 copied and COL_ACCENT or Color(255, 255, 255, 200 + 55 * self.hover),
                 TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
             return true
