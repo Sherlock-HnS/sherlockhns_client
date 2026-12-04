@@ -43,6 +43,23 @@ local mainPill = CreateClientConVar("hns_character_main", "", true, true)
 local catalogNet = "sherlockhns_character_catalog"
 local catalogPanel
 
+-- Músicas exclusivas levam uma estrela amarela na frente do nome.
+local STAR       = "★ "
+local STAR_COLOR = Color(255, 210, 40)
+
+local function Starred(text) return string.sub(text, 1, #STAR) == STAR end
+
+-- texto alinhado à esquerda em x, centralizado na vertical em y
+local function DrawStarred(text, font, x, y, color)
+    if Starred(text) then
+        draw.SimpleText("★", font, x, y, STAR_COLOR, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        surface.SetFont(font)
+        x = x + surface.GetTextSize(STAR)
+        text = string.sub(text, #STAR + 1)
+    end
+    draw.SimpleText(text, font, x, y, color, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+end
+
 net.Receive(catalogNet, function()
     local ids = {}
     for i = 1, net.ReadUInt(16) do ids[i] = net.ReadString() end
@@ -269,7 +286,7 @@ function P.BuildTab(parent, ui)
             if track.id then
                 local label = track.name
                 if Exclusive.Tracks[track.id] then
-                    label = "★ " .. label .. (Exclusive.TrackLocked(track.id) and " (só partner)" or " (partner)")
+                    label = STAR .. label .. (Exclusive.TrackLocked(track.id) and " (só partner)" or " (partner)")
                 end
                 theme:AddChoice(label, track.id)
                 if track.id == lmsTheme:GetString() and not Exclusive.TrackLocked(track.id) then
@@ -311,8 +328,7 @@ function P.BuildTab(parent, ui)
                     surface.SetDrawColor(colors.accent)
                     surface.DrawRect(0, 0, UU(3), h)
                 end
-                draw.SimpleText(display, font, UU(14), h / 2, active and colors.accent or colors.text,
-                    TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                DrawStarred(display, font, UU(14), h / 2, active and colors.accent or colors.text)
                 return true
             end
         end
@@ -321,6 +337,18 @@ function P.BuildTab(parent, ui)
         local below = top + self:GetTall()
         local y = below + menu:GetTall() <= ScrH() and below or math.max(0, top - menu:GetTall())
         menu:SetPos(x, y)
+    end
+    -- campo fechado: com estrela, o texto padrão fica invisível e é redesenhado
+    local HIDDEN = Color(0, 0, 0, 0)
+    function theme:PaintOver(w, h)
+        local value = self:GetValue()
+        local starred = Starred(value)
+        self:SetTextColor(starred and HIDDEN or SherlockHNS.UI.Colors.text)
+        if not starred then return end
+        local font = F(22)
+        local shown = SherlockHNS.UI.Fit(value, font, w - UU(56))
+        surface.SetFont(font)
+        DrawStarred(shown, font, (w - surface.GetTextSize(shown)) / 2, h / 2, SherlockHNS.UI.Colors.text)
     end
     theme.OnSelect = function(_, _, _, id)
         if Exclusive.TrackLocked(id) then

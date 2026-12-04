@@ -285,6 +285,14 @@ local function BuildMatchTab(sheet)
         for _, s in ipairs(source.Settings) do AddSlider(protect, s, source.Num(s.key)) end
     end
 
+    -- ----- Lanterna (só com o gamemode que tem a bodycam) -----
+    local flash = SherlockHNS.Flashlight
+    if flash then
+        local section = UI.Section(scroll, "admin/match/flashlight", "Lanterna", false)
+        for _, t in ipairs(flash.Toggles) do AddCheck(section, t.label, flash.Toggle(t.key), { key = t.key }) end
+        for _, s in ipairs(flash.Settings) do AddSlider(section, s, flash.Num(s.key)) end
+    end
+
     return pnl
 end
 
