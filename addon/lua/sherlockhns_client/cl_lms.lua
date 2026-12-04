@@ -261,8 +261,125 @@ hook.Add("Think", "SherlockHNS_LMSPlayer", function()
     end
 end)
 
+-- ============================================================
+-- Prévia no menu "Meu Personagem": até 30 s, com pausar e continuar.
+-- Só quem clicou ouve.
+-- ============================================================
+local PREVIEW_TIME = 30
+local preview -- { id, button, getId, channel, paused }
+
+local function StopPreview()
+    local p = preview
+    preview = nil
+    hook.Remove("Think", "SherlockHNS_LMSPreview")
+    if p and IsValid(p.channel) then p.channel:Stop() end
+end
+
+local function FindTrack(id)
+    for _, track in ipairs(LMS.Playlist) do
+        if track.id == id then return track end
+    end
+end
+
+-- visível de verdade: seção recolhida ou outra aba escondem um pai
+local function Shown(pnl)
+    while IsValid(pnl) do
+        if not pnl:IsVisible() then return false end
+        pnl = pnl:GetParent()
+    end
+    return true
+end
+
+local function PreviewThink()
+    local p = preview
+    if not p then return end
+
+    -- saiu do menu, trocou a escolha ou a música do LMS de verdade começou
+    if not IsValid(p.button) or not Shown(p.button) or p.getId() ~= p.id or LMS.GetIndex() ~= 0 then
+        return StopPreview()
+    end
+
+    local ch = p.channel
+    if not IsValid(ch) then return end -- ainda carregando
+    if ch:GetTime() >= PREVIEW_TIME or ch:GetState() == GMOD_CHANNEL_STOPPED then StopPreview() end
+end
+
+local function TogglePreview(button, getId)
+    local p = preview
+    if p and p.button == button and p.id == getId() then
+        if not IsValid(p.channel) then return StopPreview() end -- clicou de novo carregando
+        p.paused = not p.paused
+        if p.paused then p.channel:Pause() else p.channel:Play() end
+        return
+    end
+
+    StopPreview()
+    local track = FindTrack(getId())
+    if not track then return end
+
+    local path = LMS.GetPath(track)
+    if not file.Exists(path, "GAME") then
+        notification.AddLegacy("Essa música ainda não foi baixada neste computador.", NOTIFY_ERROR, 4)
+        return
+    end
+
+    p = { id = track.id, button = button, getId = getId }
+    preview = p
+    hook.Add("Think", "SherlockHNS_LMSPreview", PreviewThink)
+
+    sound.PlayFile(path, "noplay", function(ch)
+        if preview ~= p then -- cancelada enquanto carregava
+            if IsValid(ch) then ch:Stop() end
+            return
+        end
+        if not IsValid(ch) then
+            StopPreview()
+            notification.AddLegacy("Não deu para tocar essa música.", NOTIFY_ERROR, 4)
+            return
+        end
+
+        -- quem zerou o volume do LMS ainda ouve a prévia que pediu
+        local volume = math.Clamp(cvVolume:GetFloat(), 0, 1)
+        ch:SetVolume(volume > 0 and volume or 0.5)
+        ch:Play()
+        p.channel = ch
+    end)
+end
+
+-- getId() devolve o id escolhido na lista ("" = aleatório)
+function LMS.AddPreviewButton(parent, ui, getId)
+    local button = SH.UI.MenuButton(parent, ui, "")
+    button:DockMargin(0, ui.U(8), ui.U(16), 0)
+    button.DoClick = function(self) TogglePreview(self, getId) end
+
+    function button:Think()
+        local p = preview and preview.button == self and preview
+        local text, enabled = "Ouvir prévia (30 s)", true
+
+        if not FindTrack(getId()) then
+            text, enabled = "Escolha uma música para ouvir a prévia", false
+        elseif LMS.GetIndex() ~= 0 then
+            text, enabled = "Prévia indisponível durante o LMS", false
+        elseif p and not IsValid(p.channel) then
+            text = "Carregando..."
+        elseif p then
+            text = ("%s   0:%02d / 0:%02d"):format(p.paused and "Continuar prévia" or "Pausar prévia",
+                math.min(math.floor(p.channel:GetTime()), PREVIEW_TIME), PREVIEW_TIME)
+        end
+
+        if text ~= self.txt then
+            self.txt = text
+            self:SetText(text)
+        end
+        if enabled ~= self:IsEnabled() then self:SetEnabled(enabled) end
+    end
+
+    return button
+end
+
 -- Teste local: para tudo (equivale ao antigo pr_lms_test_stop)
 concommand.Add("hns_lms_stop", function()
+    StopPreview()
     StopChannel()
     HideNowPlaying()
     fade, fadeGoal = 0, 0

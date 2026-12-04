@@ -280,6 +280,7 @@ function P.BuildTab(parent, ui)
         menu:SetPos(x, y)
     end
     theme.OnSelect = function(_, _, _, id) lmsTheme:SetString(id) end
+    SherlockHNS.LMS.AddPreviewButton(target, ui, function() return lmsTheme:GetString() end)
 
     -- resposta do servidor (código, revive, fila)
     Live(F(18), function()

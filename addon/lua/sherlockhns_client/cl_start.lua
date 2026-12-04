@@ -41,6 +41,7 @@ include("cl_cooldown.lua")
 include("cl_effects.lua")
 include("cl_content.lua")
 include("cl_admin_content.lua")
+include("cl_camera.lua")
 
 -- Contorno para o !stfu do Sherlock ULX Commands: um arquivo shared chama
 -- SherlockULX.netSend no cliente, onde net.Send não existe. Dá erro e deixa a
