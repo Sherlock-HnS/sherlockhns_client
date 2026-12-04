@@ -38,6 +38,7 @@ net.Receive("sherlockhns_partner_result", function()
     surface.PlaySound(ok and "buttons/button14.wav" or "buttons/button10.wav")
 end)
 
+local lmsTheme = CreateClientConVar("hns_lms_theme", "", true, true)
 local mainPill = CreateClientConVar("hns_character_main", "", true, true)
 local catalogNet = "sherlockhns_character_catalog"
 local catalogPanel
@@ -50,10 +51,34 @@ end)
 
 local function BuildCharacter(parent, ui)
     local U, F = ui.U, ui.F
-    local grid = vgui.Create("DIconLayout", parent)
-    grid:Dock(TOP)
-    grid:SetSpaceX(U(8))
-    grid:SetSpaceY(U(8))
+    local strip = vgui.Create("DPanel", parent)
+    strip:Dock(TOP)
+    strip:SetTall(U(134))
+    strip:SetPaintBackground(false)
+    local grid = vgui.Create("DPanel", strip)
+    grid:SetPaintBackground(false)
+    grid:SetTall(U(112))
+    local bar = vgui.Create("DSlider", strip)
+    bar:SetTrapInside(true)
+    bar:SetSlideX(0)
+    bar.Paint = function(_, w, h)
+        draw.RoundedBox(U(4), 0, h/4, w, h/2, Color(48,48,53))
+    end
+    bar.Knob.Paint = function(_, w, h)
+        draw.RoundedBox(U(4), 0, 0, w, h, ui.accent)
+    end
+    local function scroll(x)
+        grid:SetPos(-math.Round(math.max(0, grid:GetWide()-strip:GetWide()) * x), 0)
+    end
+    bar.OnValueChanged = function(_, x) scroll(x) end
+    strip.PerformLayout = function(_, w)
+        bar:SetPos(0, U(118))
+        bar:SetSize(w, U(12))
+        bar:SetVisible(grid:GetWide() > w)
+        bar.Knob:SetSize(math.Clamp(w*w/math.max(1,grid:GetWide()), math.min(U(24),w), w), U(12))
+        scroll(bar:GetSlideX())
+    end
+    grid:SetWide(U(320))
     catalogPanel = grid
 
     local status = grid:Add("DLabel")
@@ -75,10 +100,11 @@ local function BuildCharacter(parent, ui)
         end
         table.sort(rows, function(a, b) return a.label:lower() < b.label:lower() end)
         table.insert(rows, 1, { id = "", label = "Aleatório" })
-        for _, row in ipairs(rows) do
+        for i, row in ipairs(rows) do
             local id, label = row.id, row.label
             local card = self:Add("DButton")
             card:SetSize(U(122), U(112))
+            card:SetPos((i-1)*(U(122)+U(8)), 0)
             card:SetText("")
             card:SetTooltip(label)
             if id ~= "" then
@@ -86,7 +112,7 @@ local function BuildCharacter(parent, ui)
                 pic:SetPos(U(4), U(3))
                 pic:SetSize(U(114), U(78))
                 pic:SetKeepAspect(true)
-                pic:SetImage("pills/" .. id .. ".png")
+                pic:SetImage("pills/" .. id .. ".png", "icon16/user.png")
                 pic:SetMouseInputEnabled(false)
             end
             card.Paint = function(btn, w, h)
@@ -106,12 +132,15 @@ local function BuildCharacter(parent, ui)
             end
             card.DoClick = function() mainPill:SetString(id) end
         end
+        self:SetWide(#rows * (U(122)+U(8)) - U(8))
         if #ids == 0 then
             local empty = self:Add("DLabel")
             empty:SetText("Nenhuma pill liberada.")
             empty:SizeToContents()
+            empty:SetPos(U(132), U(44))
+            self:SetWide(U(132) + empty:GetWide())
         end
-        self:InvalidateLayout(true)
+        strip:InvalidateLayout(true)
     end
 
     local nextRefresh = 0
@@ -190,14 +219,31 @@ function P.BuildTab(parent, ui)
         end
     end
 
+    Section("character", "Pill principal", true)
+    BuildCharacter(target, ui)
+
+    Section("lms_theme", "Música LMS", true)
+    Info("Tema que toca para todos quando você é o último sobrevivente.")
+    local theme = SherlockHNS.UI.Create("DComboBox", target)
+    theme:Dock(TOP)
+    theme:SetTall(UU(36))
+    theme:SetFont(F(17))
+    theme:SetSortItems(false)
+    theme:AddChoice("Aleatório", "")
+    theme:SetValue("Aleatório")
+    for _, track in ipairs(SherlockHNS.LMS.Playlist) do
+        if track.id then
+            theme:AddChoice(track.name, track.id)
+            if track.id == lmsTheme:GetString() then theme:SetValue(track.name) end
+        end
+    end
+    theme.OnSelect = function(_, _, _, id) lmsTheme:SetString(id) end
+
     -- resposta do servidor (código, revive, fila)
     Live(F(18), function()
         if CurTime() - last.at > 8 then return "" end
         return last.msg, last.ok and COL_OK or COL_BAD
     end)
-
-    Section("character", "Pill principal", true)
-    BuildCharacter(target, ui)
 
     -- ===== Revives =====
     Section("revives", "Revives", true)
@@ -398,13 +444,11 @@ function P.BuildTab(parent, ui)
         if IsValid(r) then r:SetKeyboardInputEnabled(true) end
         hook.Run("OnTextEntryGetFocus", self)
     end
-
     function tagEntry:OnLoseFocus()
         local r = RootPopup()
         if IsValid(r) then r:SetKeyboardInputEnabled(false) end
         hook.Run("OnTextEntryLoseFocus", self)
     end
-
     local tagChoice = SherlockHNS.UI.Create("DComboBox", target)
     tagChoice:Dock(TOP)
     tagChoice:DockMargin(0, 0, UU(16), UU(6))

@@ -46,6 +46,12 @@ local function Open(result)
     local survivorWin = result.winner == TEAM_HIDERS
     local accent = survivorWin and GREEN or RED
     local rows = survivorWin and result.survivors or result.killers
+    local solo = #rows == 1 and rows[1].name
+    local side = survivorWin and (solo and "SOBREVIVENTE" or "SOBREVIVENTES") or (solo and "KILLER" or "KILLERS")
+    local outcome = solo and "VENCEU" or "VENCERAM"
+    local totalKills = 0
+    for _, killer in ipairs(result.killers) do totalKills = totalKills + killer.kills end
+    local stats = ("ELIMINAÇÕES DOS KILLERS  %d   •   CAÇADA  %s"):format(totalKills, Time(result.duration))
     local born = RealTime()
     local fonts, scale
     local function U(n) return math.max(1, math.Round(n * scale)) end
@@ -94,13 +100,13 @@ local function Open(result)
 
     local function PaintHero(_, w, h)
         local cy = h * .42
-        Text(survivorWin and "A RESISTÊNCIA PREVALECEU" or "A CAÇADA TERMINOU", fonts.kicker, 0, cy - U(95), accent, w)
-        Text(survivorWin and "SOBREVIVENTES" or "KILLERS", fonts.title, 0, cy, WHITE, w)
-        Text("VENCERAM", fonts.win, U(24), cy + U(90), accent, w - U(24))
+        Text(solo and "VITÓRIA SOLO" or survivorWin and "A RESISTÊNCIA PREVALECEU" or "A CAÇADA TERMINOU", fonts.kicker, 0, cy - U(95), accent, w)
+        Text(side, fonts.title, 0, cy, WHITE, w)
+        Text(outcome, fonts.win, U(24), cy + U(90), accent, w - U(24))
         local line = survivorWin and (#rows .. (#rows == 1 and " jogador sobreviveu à rodada." or " jogadores sobreviveram à rodada."))
             or "Nenhum runner permaneceu na caçada."
-        Text(line, fonts.body, U(8), cy + U(170), MUTED, w - U(16))
-        Text("DURAÇÃO DA CAÇADA  " .. Time(result.duration), fonts.small, U(8), cy + U(208), MUTED, w - U(16))
+        Text(solo or line, solo and fonts.heading or fonts.body, U(8), cy + U(170), solo and accent or MUTED, w - U(16))
+        Text(stats, fonts.small, U(8), cy + U(208), MUTED, w - U(16))
     end
 
     hero.Paint = PaintHero
@@ -177,10 +183,11 @@ local function Open(result)
             fonts.title, fonts.win = F(55,700), F(60,900)
             -- Use the same art with a short hero region on narrow displays.
             hero.Paint = function(_, hw, hh)
-                Text(survivorWin and "SOBREVIVENTES" or "KILLERS", fonts.title, 0, U(35), WHITE, hw)
-                Text("VENCERAM", fonts.win, 0, U(99), accent, hw)
-                Text(survivorWin and (#rows .. " sobrevivente(s) na rodada") or "Nenhum runner permaneceu na caçada.",
-                    fonts.body, 0, U(160), MUTED, hw)
+                Text(side, fonts.title, 0, U(35), WHITE, hw)
+                Text(outcome, fonts.win, 0, U(99), accent, hw)
+                Text(solo and ("VITÓRIA SOLO  •  " .. solo) or survivorWin and (#rows .. " sobrevivente(s) na rodada") or "Nenhum runner permaneceu na caçada.",
+                    fonts.body, 0, U(155), solo and accent or MUTED, hw)
+                Text(stats, fonts.small, 0, U(190), MUTED, hw)
             end
             board:SetPos(margin, top+U(210))
             board:SetSize(w-margin*2, math.max(U(210), h-top-U(285)))
@@ -193,7 +200,7 @@ local function Open(result)
         end
         -- Fit the entire victory word instead of truncating it with an ellipsis.
         surface.SetFont(fonts.title)
-        local titleW = surface.GetTextSize(survivorWin and "SOBREVIVENTES" or "KILLERS")
+        local titleW = surface.GetTextSize(side)
         if titleW > hero:GetWide() then fonts.title = UI.FontPixels(math.max(12, math.floor(U(compact and 55 or 96)*hero:GetWide()/titleW)),700,"Trebuchet MS") end
         list:SetPos(U(18), U(118))
         list:SetSize(board:GetWide()-U(36), board:GetTall()-U(136))
