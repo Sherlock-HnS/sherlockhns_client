@@ -42,6 +42,18 @@ include("cl_effects.lua")
 include("cl_content.lua")
 include("cl_admin_content.lua")
 
+-- Contorno para o !stfu do Sherlock ULX Commands: um arquivo shared chama
+-- SherlockULX.netSend no cliente, onde net.Send não existe. Dá erro e deixa a
+-- mensagem aberta, atrapalhando o próximo net.Start de qualquer addon.
+-- Pode ser removido quando o addon ULX for corrigido.
+local function FixSherlockSTFU()
+    if SherlockULX and SherlockULX.netSend then
+        SherlockULX.netSend = function() return false end
+    end
+end
+FixSherlockSTFU()
+hook.Add("InitPostEntity", "SherlockHNS_FixSTFU", FixSherlockSTFU)
+
 -- hide health bar
 local hide = {
     ["CHudHealth"] = true,
