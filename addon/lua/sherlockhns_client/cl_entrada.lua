@@ -51,11 +51,11 @@ end)
 
 -- PostRender roda mesmo quando outro addon impede o desenho do mapa
 hook.Add("PostRender", ID, function()
-    if not started then return end
-
+    -- o primeiro desenho acontece ANTES do primeiro Think, e é justamente nele
+    -- que o aviso precisa aparecer: não esperar o Think para desenhar
     local SH = SherlockHNS
     local menu = SH and SH.IsMenuOpen and SH.IsMenuOpen()
-    if (menu and not Busy()) or SysTime() - started > MAX_TIME then
+    if (menu and not Busy()) or (started and SysTime() - started > MAX_TIME) then
         Done()
         return
     end
