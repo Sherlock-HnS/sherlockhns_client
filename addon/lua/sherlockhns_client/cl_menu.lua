@@ -22,8 +22,9 @@ local function U(v)
     return SherlockHNS.UI.Unit(v)
 end
 
+local menuFamily = system.IsLinux() and "vcr_osd_mono" or "VCR OSD Mono"
 local function F(size, weight)
-    return SherlockHNS.UI.Font(size, weight or 700)
+    return SherlockHNS.UI.Font(size, weight or 500, menuFamily)
 end
 
 function SH.IsMenuOpen()
@@ -553,7 +554,7 @@ local function OpenMenu()
             surface.SetDrawColor(COL_ACCENT.r, COL_ACCENT.g, COL_ACCENT.b, 255 * a)
             surface.DrawRect(0, 0, U(4), h)
 
-            draw.SimpleText(it.label, F(30), U(22) + U(14) * a, h / 2,
+            draw.SimpleText(it.label, F(32), U(22) + U(14) * a, h / 2,
                 Color(255, 255, 255, 185 + 70 * a), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
             return true
         end

@@ -76,6 +76,7 @@ local function GetSorted()
 end
 
 -- ===== Elemento: contador de jogadores vivos =====
+local aliveBackground = Color(12, 12, 16, 95)
 HUD.AddElement("alive_count", 5, function()
     if not cvAliveCount:GetBool() then return end
 
@@ -87,21 +88,23 @@ HUD.AddElement("alive_count", 5, function()
     end
 
     local U = HUD.U
-    local w, h = U(128), U(48)
-    local x = ScrW() - U(24) - w
-    local y = SherlockHNS.UI.HUDY("status")
-    local accent = SherlockHNS.UI.Colors.accent
+    local count = tostring(alive)
+    local labelFont, countFont = HUD.Font(U(12), 700), HUD.Font(U(20), 800)
+    surface.SetFont(labelFont)
+    local labelW, labelH = surface.GetTextSize("VIVOS")
+    surface.SetFont(countFont)
+    local countW, countH = surface.GetTextSize(count)
+    local pad, gap = U(9), U(7)
+    local w = pad * 2 + labelW + gap + countW
+    local h = math.max(labelH, countH) + U(8)
+    local margin = SherlockHNS.UI.Unit(10)
+    local x, y = ScrW() - margin - w, margin
 
-    draw.RoundedBox(U(8), x, y, w, h, HUD.Theme.bg)
-    surface.SetDrawColor(accent.r, accent.g, accent.b, 230)
-    surface.DrawRect(x, y, U(3), h)
-    surface.SetDrawColor(255, 255, 255, 45)
-    surface.DrawOutlinedRect(x, y, w, h, 1)
-
-    draw.SimpleText("VIVOS", HUD.Font(U(12), 800), x + U(12), y + h / 2,
-        HUD.Theme.textDim, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-    draw.SimpleText(tostring(alive), HUD.Font(U(24), 900), x + w - U(12), y + h / 2,
-        HUD.Theme.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+    draw.RoundedBox(math.floor(h / 2), x, y, w, h, aliveBackground)
+    draw.SimpleTextOutlined("VIVOS", labelFont, x + pad, y + h / 2,
+        HUD.Theme.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, 1, color_black)
+    draw.SimpleTextOutlined(count, countFont, x + w - pad, y + h / 2,
+        SherlockHNS.UI.Colors.accent, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER, 1, color_black)
 end)
 
 -- ===== Estado das habilidades (espelho do servidor) =====
