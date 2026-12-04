@@ -434,6 +434,133 @@ local function DrawBackground(w, h)
     end
 end
 
+-- ===== Atalhos do canto: Discord, Site e YouTube =====
+-- Os ícones são desenhados aqui mesmo, sem depender de material ou fonte externa.
+-- Cada função recebe o centro do botão, a escala (tamanho / 32) e a cor do fundo.
+local function DrawDiscordIcon(cx, cy, s, bg)
+    draw.RoundedBox(7 * s, cx - 10 * s, cy - 7 * s, 20 * s, 15 * s, color_white)
+    draw.RoundedBox(4 * s, cx - 14 * s, cy - 2 * s, 7 * s, 9 * s, color_white)
+    draw.RoundedBox(4 * s, cx + 7 * s, cy - 2 * s, 7 * s, 9 * s, color_white)
+    draw.RoundedBox(3 * s, cx - 8 * s, cy - 10 * s, 5 * s, 6 * s, color_white)
+    draw.RoundedBox(3 * s, cx + 3 * s, cy - 10 * s, 5 * s, 6 * s, color_white)
+    draw.RoundedBox(2 * s, cx - 5 * s, cy - 2 * s, 3 * s, 4 * s, bg)
+    draw.RoundedBox(2 * s, cx + 2 * s, cy - 2 * s, 3 * s, 4 * s, bg)
+end
+
+-- Contorno de elipse com espessura (vértices em sentido horário, como o DrawPoly exige).
+local function DrawRing(cx, cy, rx, ry, thick)
+    local segments = 32
+    for i = 0, segments - 1 do
+        local a1, a2 = math.rad(i * 360 / segments), math.rad((i + 1) * 360 / segments)
+        local c1, s1, c2, s2 = math.cos(a1), math.sin(a1), math.cos(a2), math.sin(a2)
+        surface.DrawPoly({
+            { x = cx + c1 * rx, y = cy + s1 * ry },
+            { x = cx + c2 * rx, y = cy + s2 * ry },
+            { x = cx + c2 * (rx - thick), y = cy + s2 * (ry - thick) },
+            { x = cx + c1 * (rx - thick), y = cy + s1 * (ry - thick) },
+        })
+    end
+end
+
+-- Globo (site)
+local function DrawSiteIcon(cx, cy, s)
+    local r, thick = 11 * s, math.max(1, 1.8 * s)
+
+    draw.NoTexture()
+    surface.SetDrawColor(255, 255, 255, 255)
+    DrawRing(cx, cy, r, r, thick)
+    DrawRing(cx, cy, r * 0.5, r, thick)
+    surface.DrawRect(cx - r + 1, cy - thick / 2, r * 2 - 2, thick)
+end
+
+local function DrawYouTubeIcon(cx, cy, s, bg)
+    draw.RoundedBox(5 * s, cx - 11 * s, cy - 8 * s, 22 * s, 16 * s, color_white)
+
+    draw.NoTexture()
+    surface.SetDrawColor(bg.r, bg.g, bg.b, 255)
+    surface.DrawPoly({
+        { x = cx - 3 * s, y = cy - 4.5 * s },
+        { x = cx + 5 * s, y = cy },
+        { x = cx - 3 * s, y = cy + 4.5 * s },
+    })
+end
+
+local LINKS = {
+    {
+        name = "Discord", tip = "Entrar no Discord do Sherlock HnS",
+        url = "https://discord.gg/wCdJfPbyKT",
+        color = Color(88, 101, 242), icon = DrawDiscordIcon,
+    },
+    {
+        name = "Site", tip = "Abrir o site do Sherlock HnS",
+        url = "https://sherlockhns_web.heikon100-segunda.workers.dev/",
+        color = Color(180, 136, 0), icon = DrawSiteIcon,
+    },
+    {
+        name = "YouTube", tip = "Canal do SherlockVitinho no YouTube",
+        url = "https://www.youtube.com/@SherlockVitinho",
+        color = Color(220, 36, 31), icon = DrawYouTubeIcon,
+    },
+}
+
+-- O GMod não deixa abrir o navegador do computador: o clique copia o link
+-- (para colar onde a pessoa quiser) e também oferece abrir pela Steam.
+local function OpenLink(link)
+    SetClipboardText(link.url)
+    notification.AddLegacy("Link copiado! Para abrir no seu navegador, cole com Ctrl+V.", NOTIFY_GENERIC, 8)
+    gui.OpenURL(link.url)
+end
+
+-- Fica no canto superior direito. A área de conteúdo termina pelo menos U(320)
+-- antes da borda da tela, então o cartão de U(300) não cobre as abas.
+local function AddLinkCard(parent)
+    local pad, column = U(12), U(92)
+    local cardW, cardH = column * #LINKS + pad * 2, U(136)
+
+    local card = SherlockHNS.UI.Create("DPanel", parent)
+    card:SetSize(cardW, cardH)
+    card:SetPos(math.max(U(16), ScrW() - cardW - U(16)), U(36))
+    function card:Paint(w, h)
+        draw.RoundedBox(U(12), 0, 0, w, h, COL_PANEL)
+        surface.SetDrawColor(COL_ACCENT)
+        surface.DrawRect(U(14), 0, w - U(28), U(3))
+    end
+
+    local size = U(72)
+    for i, link in ipairs(LINKS) do
+        local btn = SherlockHNS.UI.Create("DButton", card)
+        btn:SetPos(pad + (i - 1) * column, U(10))
+        btn:SetSize(column, cardH - U(18))
+        btn:SetText("")
+        btn:SetTooltip(link.tip)
+        btn.hover = 0
+        btn.copiedUntil = 0
+
+        function btn:Paint(w, h)
+            self.hover = Lerp(FrameTime() * 12, self.hover, self:IsHovered() and 1 or 0)
+            local x, y = (w - size) / 2, U(8) - U(4) * self.hover
+
+            draw.RoundedBox(size / 2, x, y, size, size, link.color)
+            if self.hover > 0.01 then
+                draw.RoundedBox(size / 2, x, y, size, size, Color(255, 255, 255, 30 * self.hover))
+            end
+            link.icon(w / 2, y + size / 2, size / 32, link.color)
+
+            local copied = self.copiedUntil > RealTime()
+            draw.SimpleText(copied and "Copiado!" or link.name, F(18), w / 2, h - U(16),
+                copied and COL_ACCENT or Color(255, 255, 255, 200 + 55 * self.hover),
+                TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            return true
+        end
+
+        function btn:DoClick()
+            surface.PlaySound("ui/buttonclickrelease.wav")
+            self.copiedUntil = RealTime() + 4
+            OpenLink(link)
+        end
+    end
+end
+
 local function OpenMenu()
     if IsValid(panel) then panel:Remove() end
 
@@ -564,40 +691,7 @@ local function OpenMenu()
             it.fn()
         end
     end
-    -- Atalho para a comunidade no Discord.
-    local discordSize = U(56)
-    local discord = SherlockHNS.UI.Create("DButton", panel)
-    discord:SetSize(discordSize, discordSize)
-    discord:SetPos(math.max(U(20), ScrW() - discordSize - U(36)), U(36))
-    discord:SetText("")
-    discord:SetTooltip("Entrar no Discord do Sherlock HnS")
-    discord.hover = 0
-
-    local logoScale = discordSize / 32
-    function discord:Paint(w, h)
-        self.hover = Lerp(FrameTime() * 12, self.hover, self:IsHovered() and 1 or 0)
-        local blurple = Color(88, 101, 242)
-
-        draw.RoundedBox(h / 2, 0, 0, w, h, blurple)
-        if self.hover > 0 then
-            draw.RoundedBox(h / 2, 0, 0, w, h, Color(255, 255, 255, 28 * self.hover))
-        end
-
-        -- Silhueta simplificada do símbolo do Discord, sem dependência de fontes externas.
-        local cx, cy, s = w / 2, h / 2, logoScale
-        draw.RoundedBox(7 * s, cx - 10 * s, cy - 7 * s, 20 * s, 15 * s, color_white)
-        draw.RoundedBox(4 * s, cx - 14 * s, cy - 2 * s, 7 * s, 9 * s, color_white)
-        draw.RoundedBox(4 * s, cx + 7 * s, cy - 2 * s, 7 * s, 9 * s, color_white)
-        draw.RoundedBox(3 * s, cx - 8 * s, cy - 10 * s, 5 * s, 6 * s, color_white)
-        draw.RoundedBox(3 * s, cx + 3 * s, cy - 10 * s, 5 * s, 6 * s, color_white)
-        draw.RoundedBox(2 * s, cx - 5 * s, cy - 2 * s, 3 * s, 4 * s, blurple)
-        draw.RoundedBox(2 * s, cx + 2 * s, cy - 2 * s, 3 * s, 4 * s, blurple)
-    end
-
-    function discord:DoClick()
-        surface.PlaySound("ui/buttonclickrelease.wav")
-        gui.OpenURL("https://discord.gg/EHXbAmpbse")
-    end
+    AddLinkCard(panel)
 end
 
 hook.Add("OnScreenSizeChanged", "HNS_MenuViewport", function()
