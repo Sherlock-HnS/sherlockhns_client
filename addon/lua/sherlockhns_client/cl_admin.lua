@@ -78,11 +78,24 @@ local function Pending(p)
     return a ~= nil and (a.k >= 2 or a.a >= 2)
 end
 
-local function AddPillLine(list, p)
+-- Atualiza as colunas Kill/Abil. só quando o estado da auditoria mudou
+local function SetPillAudit(line, p)
     local a = audit[p.name]
-    local line = list:AddLine(p.label, p.name, a and ST_TEXT[a.k] or "?", a and ST_TEXT[a.a] or "?")
+    local k, ab = a and a.k or -1, a and a.a or -1
+    if line.auditK == k and line.auditA == ab then return end
+    line.auditK, line.auditA = k, ab
+    line:SetColumnText(3, a and ST_TEXT[a.k] or "?")
+    line:SetColumnText(4, a and ST_TEXT[a.a] or "?")
     line.Columns[3]:SetTextColor(a and ST_COL[a.k] or ST_COL[0])
     line.Columns[4]:SetTextColor(a and ST_COL[a.a] or ST_COL[0])
+end
+
+local function AddPillLine(list, p)
+    local line = list:AddLine(p.label, p.name, "", "")
+    line:SetSortValue(1, p.lower)
+    line.pillName = p.name
+    SetPillAudit(line, p)
+    return line
 end
 
 hook.Add("PostDrawTranslucentRenderables", "HNS_DrawSpawns", function()
@@ -131,10 +144,11 @@ local function GetAllPills()
 
     for name, t in pairs(pk_pills.Forms) do
         if t.printName then
-            out[#out + 1] = { name = name, label = tostring(t.printName) }
+            local label = tostring(t.printName)
+            out[#out + 1] = { name = name, label = label, lower = label:lower(), lname = name:lower() }
         end
     end
-    table.sort(out, function(a, b) return a.label:lower() < b.label:lower() end)
+    table.sort(out, function(a, b) return a.lower < b.lower end)
     return out
 end
 
@@ -366,11 +380,20 @@ local function BuildPillsTab(sheet, owner)
     local right = MakeList(lists)
     right:Dock(FILL)
 
-    left.DoDoubleClick  = function(_, _, line) SendPills({ line:GetColumnText(2) }, true) end
-    right.DoDoubleClick = function(_, _, line) SendPills({ line:GetColumnText(2) }, false) end
+    -- Atualização otimista: move as linhas na hora, sem esperar o sync do servidor
+    -- (o sync que chega depois confirma ou corrige o estado).
+    local function Move(names, enabled)
+        if #names == 0 then return end
+        SendPills(names, enabled)
+        for _, n in ipairs(names) do whitelist[n] = enabled or nil end
+        owner:Refresh()
+    end
 
-    SherlockHNS.UI.Button(bottom, "Adicionar ▶", function() SendPills(SelectedNames(left), true) end)
-    SherlockHNS.UI.Button(bottom, "◀ Remover", function() SendPills(SelectedNames(right), false) end)
+    left.DoDoubleClick  = function(_, _, line) Move({ line:GetColumnText(2) }, true) end
+    right.DoDoubleClick = function(_, _, line) Move({ line:GetColumnText(2) }, false) end
+
+    SherlockHNS.UI.Button(bottom, "Adicionar ▶", function() Move(SelectedNames(left), true) end)
+    SherlockHNS.UI.Button(bottom, "◀ Remover", function() Move(SelectedNames(right), false) end)
     SherlockHNS.UI.Button(bottom, "Limpar tudo", function() SendAction("clearpills") end)
 
     local allPills = GetAllPills()
@@ -378,39 +401,68 @@ local function BuildPillsTab(sheet, owner)
 
     function info:Think()
         local ghost = GetGlobalBool("sherlockhns_specghost_on", false)
-        self:SetText(("Whitelist - Kill API: %d ok / %d pendentes   Abilities: %d ok / %d pendentes   |   Espectador legado: %s")
-            :format(killOk, killPend, abOk, abPend, ghost and "ATIVO" or "inativo"))
+        local txt = ("Whitelist - Kill API: %d ok / %d pendentes   Abilities: %d ok / %d pendentes   |   Espectador legado: %s")
+            :format(killOk, killPend, abOk, abPend, ghost and "ATIVO" or "inativo")
+        -- SetText invalida o layout; só chama quando o texto muda (não a cada frame)
+        if txt ~= self.txt then
+            self.txt = txt
+            self:SetText(txt)
+        end
     end
+
+    -- Linhas existentes por pill: [name] = { list = left|right, line = DListView_Line }.
+    -- O Refresh só move/cria/remove o que mudou, em vez de recriar as centenas de
+    -- linhas a cada sync (era isso que travava ao adicionar pills na whitelist).
+    local rows = {}
 
     function owner:Refresh()
         local filter = string.lower(search:GetValue() or "")
         local pendingOnly = only:GetChecked()
-        left:Clear()
-        right:Clear()
+        local added = { [left] = false, [right] = false }
         killOk, killPend, abOk, abPend = 0, 0, 0, 0
 
         for _, p in ipairs(allPills) do
+            local inWl = whitelist[p.name]
             local a = audit[p.name]
-            if whitelist[p.name] and a then
+            if inWl and a then
                 if a.k == 1 then killOk = killOk + 1 elseif a.k >= 2 then killPend = killPend + 1 end
                 if a.a == 1 then abOk = abOk + 1 elseif a.a >= 2 then abPend = abPend + 1 end
             end
 
-            if not pendingOnly or Pending(p) then
-                if whitelist[p.name] then
-                    if filter == "" or p.label:lower():find(filter, 1, true)
-                        or p.name:lower():find(filter, 1, true) then
-                        AddPillLine(right, p)
-                    end
-                elseif filter == "" or p.label:lower():find(filter, 1, true)
-                    or p.name:lower():find(filter, 1, true) then
-                    AddPillLine(left, p)
+            local target
+            if (not pendingOnly or Pending(p)) and (filter == ""
+                or p.lower:find(filter, 1, true) or p.lname:find(filter, 1, true)) then
+                target = inWl and right or left
+            end
+
+            local row = rows[p.name]
+            if row and (row.list ~= target or not IsValid(row.line)) then
+                if IsValid(row.line) then row.list:RemoveLine(row.line:GetID()) end
+                rows[p.name], row = nil, nil
+            end
+
+            if target then
+                if row then
+                    SetPillAudit(row.line, p)
+                else
+                    rows[p.name] = { list = target, line = AddPillLine(target, p) }
+                    added[target] = true
                 end
             end
         end
+
+        -- AddLine coloca no fim; reordena só a lista que recebeu linhas
+        for list, dirty in pairs(added) do
+            if dirty then list:SortByColumn(1) end
+        end
     end
 
-    search.OnChange = function() owner:Refresh() end
+    -- busca com pequeno atraso para não reconstruir a lista a cada tecla
+    search.OnChange = function()
+        timer.Create("sherlockhns_admin_pillsearch", 0.15, 1, function()
+            if IsValid(pnl) then owner:Refresh() end
+        end)
+    end
     only.OnChange = function() owner:Refresh() end
 
     return pnl
@@ -447,11 +499,21 @@ local function BuildPillHealthTab(sheet, owner)
     hpList:Dock(FILL)
     hpList:AddColumn("Pill")
     hpList:AddColumn("Vida configurada"):SetFixedWidth(120)
+    -- cria as linhas uma vez; nos syncs seguintes só atualiza o valor da vida
+    local hpLines = {}
     function owner:RefreshHealth()
-        hpList:Clear()
-        for _, pill in ipairs(GetAllPills()) do
-            local line = hpList:AddLine(pill.label, pillHealth[pill.name] or "padrão")
-            line.pillName = pill.name
+        if next(hpLines) == nil then
+            for _, pill in ipairs(GetAllPills()) do
+                local line = hpList:AddLine(pill.label, "")
+                line.pillName = pill.name
+                hpLines[pill.name] = line
+            end
+        end
+        for name, line in pairs(hpLines) do
+            if IsValid(line) then
+                local text = tostring(pillHealth[name] or "padrão")
+                if line:GetColumnText(2) ~= text then line:SetColumnText(2, text) end
+            end
         end
     end
     owner:RefreshHealth()
