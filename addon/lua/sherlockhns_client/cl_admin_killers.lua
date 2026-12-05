@@ -181,7 +181,7 @@ local function BuildFixed(parent)
     local current = SherlockHNS.UI.Create("DLabel", right)
     current:Dock(TOP)
     current:SetTall(20)
-    current:SetFont("DermaDefaultBold")
+    current:SetFont(SherlockHNS.UI.Font(16, 700))
     current:SetText("Pill: aleatória (sorteada na whitelist)")
 
     local search = SherlockHNS.UI.Create("DTextEntry", right)

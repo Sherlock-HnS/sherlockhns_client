@@ -1,16 +1,22 @@
 -- UI da votação de mapa (cliente)
 
-surface.CreateFont("SherlockHNS_MapName", { font = "Tahoma", size = 22, weight = 700, extended = true })
-surface.CreateFont("SherlockHNS_MapNameSmall", { font = "Tahoma", size = 15, weight = 700, extended = true })
+local UI           = SherlockHNS.UI
+local C            = UI.Colors
 
-local COL_PANEL    = Color(15, 15, 20, 235)
-local COL_CARD     = Color(40, 40, 52)
-local COL_HOVER    = Color(58, 58, 74)
-local COL_SELECTED = Color(70, 110, 200)
-local COL_WINNER   = Color(60, 160, 80)
-local COL_DIM      = Color(190, 190, 190)
+local COL_CARD     = C.surface
+local COL_HOVER    = C.raised
+local COL_SELECTED = C.accent  -- seu voto
+local COL_WINNER   = C.success -- mapa escolhido
 
-local BORDER       = 4 -- moldura colorida em volta da imagem
+local BORDER       = 3 -- moldura colorida em volta da imagem
+
+local function TotalVotes()
+    local total = 0
+    if IsValid(vote) then
+        for _, card in ipairs(vote.cards) do total = total + (card.count or 0) end
+    end
+    return total
+end
 
 local vote, choice
 local images       = {} -- [mapa] = URL da capa (enviada pelo servidor)
@@ -55,7 +61,7 @@ local function OpenVote(opts)
     local s = math.max(0.65, SherlockHNS.UI.Scale())
     local cw, ch = math.Round(240 * s), math.Round(135 * s)
     local gap, pad = math.Round(16 * s), math.Round(24 * s)
-    local header = math.max(80, math.Round(80 * s))
+    local header = math.max(88, math.Round(96 * s))
 
     local cols = math.min(#opts, 4)
     local rows = math.ceil(#opts / cols)
@@ -82,20 +88,21 @@ local function OpenVote(opts)
     vote.cards = {}
 
     function vote:Paint(pw, ph)
-        draw.RoundedBox(10, 0, 0, pw, ph, COL_PANEL)
+        UI.DrawPanel(0, 0, pw, ph)
 
         local nextMap = GetGlobalString("sherlockhns_map_next", "")
-        local title, sub
+        local title, sub, right
         if nextMap ~= "" then
             title, sub = "Próximo mapa: " .. nextMap, "Trocando de mapa..."
         else
             local left = math.max(0, math.ceil(GetGlobalFloat("sherlockhns_state_end", 0) - CurTime()))
-            title, sub = "Votação de mapa", "Clique em um mapa para votar  -  " .. left .. "s"
+            local total = TotalVotes()
+            title = "Votação de mapa"
+            sub = "Clique em um mapa para votar. Você pode trocar o voto até o fim."
+            right = total .. (total == 1 and " voto" or " votos") .. "  ·  " .. left .. "s"
         end
 
-        draw.SimpleText(SherlockHNS.UI.Fit(title, "DermaLarge", pw - 24), "DermaLarge", pw / 2, 10, color_white,
-            TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
-        draw.SimpleText(sub, "DermaDefaultBold", pw / 2, 46, COL_DIM, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+        UI.DrawTitle(pad, UI.S("lg"), pw - pad * 2, title, sub, right)
     end
 
     -- fecha se a votação for cancelada (estado mudou)
@@ -128,7 +135,7 @@ local function OpenVote(opts)
             elseif nextMap == "" and self:IsHovered() then
                 bg = COL_HOVER
             end
-            draw.RoundedBox(8, 0, 0, pw, ph, bg)
+            draw.RoundedBox(UI.R("md"), 0, 0, pw, ph, bg)
 
             self.imageReady = DrawURLImage(self.imageThunk, BORDER, BORDER, pw - BORDER * 2, ph - BORDER * 2)
             if not self.imageReady and self.thumb then
@@ -143,29 +150,29 @@ local function OpenVote(opts)
             local hasImage = self.imageReady or self.thumb
             local votes = self.count .. (self.count == 1 and " voto" or " votos")
 
-            surface.SetFont("SherlockHNS_MapName")
-            local font = surface.GetTextSize(name) > pw - 24 and "SherlockHNS_MapNameSmall" or "SherlockHNS_MapName"
+            local font = UI.Font(UI.Type.large, 700)
+            local small = UI.Font(UI.Type.caption, 700)
+            local nextMap = GetGlobalString("sherlockhns_map_next", "")
+            local mine, won = choice == name, nextMap == name
 
-            if hasImage then
-                local bh = math.Round(38 * s)
-                surface.SetDrawColor(0, 0, 0, 185)
-                surface.DrawRect(BORDER, ph - BORDER - bh, pw - BORDER * 2, bh)
+            -- faixa inferior com nome, votos e barra de proporção (igual com ou sem capa)
+            local bh = math.Round(44 * s)
+            local bx, by, bw = BORDER, ph - BORDER - bh, pw - BORDER * 2
+            draw.RoundedBoxEx(math.max(0, UI.R("md") - BORDER), bx, by, bw, bh,
+                hasImage and Color(10, 10, 12, 210) or C.raised, false, false, true, true)
+            draw.SimpleText(UI.Fit(name, font, bw - UI.S("md") * 2 - UI.Unit(70)), font, bx + UI.S("md"),
+                by + bh / 2 - UI.Unit(3), C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+            draw.SimpleText(votes, small, bx + bw - UI.S("md"), by + bh / 2 - UI.Unit(3),
+                self.count > 0 and C.accent or C.muted, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+            local total = TotalVotes()
+            UI.DrawProgress(bx + UI.S("md"), by + bh - UI.Unit(9), bw - UI.S("md") * 2, math.max(2, UI.Unit(3)),
+                total > 0 and self.count / total or 0, won and COL_WINNER or C.accent)
 
-                draw.SimpleTextOutlined(SherlockHNS.UI.Fit(name, font, pw - 24), font, pw / 2, ph - BORDER - bh / 2,
-                    color_white,
-                    TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
-
-                -- contador de votos no canto
-                surface.SetFont("DermaDefaultBold")
-                local tw = surface.GetTextSize(votes)
-                draw.RoundedBox(6, pw - tw - 22, 10, tw + 14, 20, Color(0, 0, 0, 190))
-                draw.SimpleText(votes, "DermaDefaultBold", pw - 15, 20, color_white,
-                    TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-            else
-                draw.SimpleText(SherlockHNS.UI.Fit(name, font, pw - 24), font, pw / 2, ph / 2 - 8, color_white,
-                    TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-                draw.SimpleText(votes, "DermaDefaultBold", pw / 2, ph - 22, COL_DIM,
-                    TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+            -- selo no canto: seu voto / escolhido
+            if won then
+                UI.DrawBadge("ESCOLHIDO", pw - UI.S("sm") - BORDER, UI.S("md") + BORDER, COL_WINNER, true)
+            elseif mine then
+                UI.DrawBadge("SEU VOTO", pw - UI.S("sm") - BORDER, UI.S("md") + BORDER, COL_SELECTED, true)
             end
         end
 
@@ -223,6 +230,12 @@ hook.Add("HUDPaint", "SherlockHNS_MapNext", function()
     local nextMap = GetGlobalString("sherlockhns_map_next", "")
     if nextMap == "" then return end
 
-    draw.SimpleTextOutlined("Próximo mapa: " .. nextMap, "DermaLarge", ScrW() / 2, ScrH() * 0.3,
-        color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+    local font = UI.Display(UI.Type.heading)
+    surface.SetFont(font)
+    local text = "Próximo mapa: " .. nextMap
+    local tw, th = surface.GetTextSize(text)
+    local w, h = tw + UI.S("xl") * 2, th + UI.S("lg") * 2
+    local x, y = ScrW() / 2 - w / 2, ScrH() * 0.3 - h / 2
+    UI.DrawHUDBox(x, y, w, h, C.success)
+    draw.SimpleText(text, font, ScrW() / 2, y + h / 2, C.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 end)

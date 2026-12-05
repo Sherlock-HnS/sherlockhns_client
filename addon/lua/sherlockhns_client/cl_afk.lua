@@ -4,11 +4,12 @@
 local SH        = SherlockHNS
 local AFK       = SH.Afk
 
-local COL_WARN  = Color(255, 170, 60)
-local COL_DIM   = Color(190, 190, 190)
-local COL_PANEL = Color(15, 15, 20, 235)
-local COL_YES   = Color(90, 220, 120)
-local COL_NO    = Color(230, 80, 80)
+local UI        = SH.UI
+local C         = UI.Colors
+local COL_WARN  = C.warning
+local COL_DIM   = C.muted
+local COL_YES   = C.success
+local COL_NO    = C.danger
 
 local function U(v) return SH.UI.Unit(v) end
 
@@ -49,13 +50,8 @@ function AFK.DrawNotice(x, y, w, h)
     local away = math.max(0, CurTime() - at)
     local pad  = U(18)
 
-    draw.RoundedBox(U(10), x, y, w, h, COL_PANEL)
-    surface.SetDrawColor(COL_WARN.r, COL_WARN.g, COL_WARN.b, 90)
-    surface.DrawOutlinedRect(x, y, w, h, 1)
-    surface.SetDrawColor(COL_WARN)
-    surface.DrawRect(x, y + U(10), U(4), h - U(20))
-
-    draw.SimpleText("VOCÊ FICOU AFK", F(15), x + pad, y + U(8), COL_WARN)
+    UI.DrawHUDBox(x, y, w, h, COL_WARN)
+    UI.DrawLabel("VOCÊ FICOU AFK", x + pad, y + U(10), COL_WARN)
 
     local l2
     if lp:GetNWBool("hns_afk_by_admin", false) then
@@ -65,7 +61,7 @@ function AFK.DrawNotice(x, y, w, h)
     else
         l2 = ("Ficou parado por %s e foi movido ao menu. Está aqui há %s."):format(AFK.Format(idle), AFK.Format(away))
     end
-    draw.SimpleText(SH.UI.Fit(l2, F(17, 500), w - pad * 2), F(17, 500), x + pad, y + U(28), color_white)
+    draw.SimpleText(SH.UI.Fit(l2, F(16, 600), w - pad * 2), F(16, 600), x + pad, y + U(28), C.text)
 
     if lp:GetNWBool("hns_afk_killer", false) then
         draw.SimpleText(SH.UI.Fit("Você era killer: outro jogador assume o seu lugar.", F(15, 500), w - pad * 2),
@@ -122,17 +118,15 @@ hook.Add("HUDPaint", "SherlockHNS_AfkVoteHUD", function()
     local w, h = math.min(U(390), ScrW() - 32), U(112)
     local x, y = ScrW() - w - U(24), math.floor(ScrH() * 0.5 - h / 2)
 
-    draw.RoundedBox(U(10), x, y, w, h, COL_PANEL)
-    surface.SetDrawColor(COL_WARN)
-    surface.DrawRect(x, y + U(12), U(4), h - U(24))
+    UI.DrawHUDBox(x, y, w, h, COL_WARN)
 
-    local pad = U(20)
-    draw.SimpleText("KILLER AFK", F(14), x + pad, y + U(10), COL_WARN)
+    local pad = UI.S("lg")
+    UI.DrawLabel("KILLER AFK", x + pad, y + U(10), COL_WARN)
     draw.SimpleText(SH.UI.Fit(vote.name .. " ficou AFK. Quem quer ser o novo killer?", F(16, 500), w - pad * 2),
-        F(16, 500), x + pad, y + U(28), color_white)
+        F(16, 600), x + pad, y + U(28), C.text)
 
     local kYes, kNo = K.Name("afk_yes"), K.Name("afk_no")
-    local status, col = "[" .. kYes .. "] Eu quero     [" .. kNo .. "] Não quero", color_white
+    local status, col = "[" .. kYes .. "] Eu quero     [" .. kNo .. "] Não quero", C.muted
     if vote.answer == true then
         status, col = "Você se candidatou", COL_YES
     elseif vote.answer == false then
@@ -142,9 +136,6 @@ hook.Add("HUDPaint", "SherlockHNS_AfkVoteHUD", function()
 
     local left = math.max(0, vote.endAt - now)
     local frac = math.Clamp(left / math.max(1, vote.total), 0, 1)
-    surface.SetDrawColor(255, 255, 255, 25)
-    surface.DrawRect(x + pad, y + h - U(18), w - pad * 2, U(4))
-    surface.SetDrawColor(COL_WARN)
-    surface.DrawRect(x + pad, y + h - U(18), (w - pad * 2) * frac, U(4))
-    draw.SimpleText(math.ceil(left) .. "s", F(13), x + w - pad, y + U(10), COL_DIM, TEXT_ALIGN_RIGHT)
+    UI.DrawProgress(x + pad, y + h - U(18), w - pad * 2, math.max(3, U(5)), frac, COL_WARN)
+    UI.DrawLabel(math.ceil(left) .. "s", x + w - pad, y + U(10), COL_DIM, TEXT_ALIGN_RIGHT)
 end)

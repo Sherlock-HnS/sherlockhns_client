@@ -1,6 +1,5 @@
 -- Enquetes (cliente): segure G para liberar o mouse e votar.
 -- Servidor: gamemode/sv_poll.lua | Shared: gamemode/sh_poll.lua
--- Visual provisório: o update de visual refaz OpenPanel e o HUDPaint.
 
 local SH = SherlockHNS
 local P  = SH.Poll
@@ -98,54 +97,73 @@ local function SendVote(i)
     net.SendToServer()
 end
 
--- ===== Painel (provisório) =====
+-- ===== Painel =====
+local UI = SherlockHNS.UI
+local C  = UI.Colors
+
+local function Total(counts)
+    local t = 0
+    for _, c in ipairs(counts or {}) do t = t + c end
+    return t
+end
+
+-- Linha de opção: mesmo desenho no painel de voto e no resultado da HUD.
+local function DrawOption(x, y, w, h, text, votes, total, mine, won, hover)
+    local frac = total > 0 and votes / total or 0
+    local tint = won and C.success or (mine and C.accent or C.muted)
+    UI.DrawBox(x, y, w, h, hover and C.raised or C.surface, (mine or won) and tint or C.border, UI.R("sm"))
+    if frac > 0 then
+        draw.RoundedBox(UI.R("sm"), x + 1, y + 1, math.max(UI.R("sm") * 2, (w - 2) * frac), h - 2,
+            UI.Alpha(tint, 38))
+    end
+    local font, small = UI.Font(UI.Type.body, 600), UI.Font(UI.Type.caption, 700)
+    local label = ("%d%%  ·  %d"):format(math.floor(frac * 100 + 0.5), votes)
+    draw.SimpleText(UI.Fit((won and "✓ " or "") .. text, font, w - UI.Unit(130)), font, x + UI.S("md"), y + h / 2,
+        C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+    draw.SimpleText(label, small, x + w - UI.S("md"), y + h / 2, (mine or won) and tint or C.muted,
+        TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+end
+
 local function OpenPanel()
     local n = #cur.options
-    local w, rowH, gap, header = 520, 40, 6, 70
-    local h = header + n * (rowH + gap) + 12
+    local U = UI.Unit
+    local w, rowH, gap, header, pad = U(560), U(42), U(6), U(104), U(20)
+    local h = header + n * (rowH + gap) + pad
 
-    panel = SherlockHNS.UI.Create("DPanel")
-    SherlockHNS.UI.Window(panel, w, h, 90)
-    local body = SherlockHNS.UI.Create("DScrollPanel", panel)
-    body:Dock(FILL); body:DockMargin(12, header, 12, 12)
+    panel = UI.Create("DPanel")
+    UI.Window(panel, w, h, 90)
+    local body = UI.Create("DScrollPanel", panel)
+    body:Dock(FILL); body:DockMargin(pad, header, pad, pad)
     panel:MakePopup()
     panel:SetKeyboardInputEnabled(false) -- mouse livre, mas ainda dá para andar
 
     function panel:Paint(pw, ph)
-        draw.RoundedBox(8, 0, 0, pw, ph, Color(15, 15, 20, 235))
+        UI.DrawPanel(0, 0, pw, ph)
         if not cur then return end
 
-        draw.SimpleText(cur.active == false and "RESULTADO" or "ENQUETE", "DermaDefaultBold", 16, 10, Color(180, 136, 0))
-        draw.SimpleText(SherlockHNS.UI.Fit(cur.question, "Trebuchet24", pw - 32), "Trebuchet24", 16, 28, color_white)
-
+        local right
         if cur.endAt > 0 then
-            local left = math.max(0, math.ceil(cur.endAt - CurTime()))
-            draw.SimpleText(left .. "s", "DermaDefaultBold", pw - 16, 10, color_white, TEXT_ALIGN_RIGHT)
+            right = math.max(0, math.ceil(cur.endAt - CurTime())) .. "s"
         end
+        UI.DrawLabel(cur.active == false and "RESULTADO DA ENQUETE" or "ENQUETE", pad, pad)
+        UI.DrawTitle(pad, pad + U(20), pw - pad * 2, cur.question,
+            cur.mine and "Voto registrado. Clique em outra opção para trocar." or "Clique em uma opção para votar.",
+            right)
     end
 
     for i, text in ipairs(cur.options) do
-        local btn = SherlockHNS.UI.Create("DButton", body)
-        btn:Dock(TOP); btn:DockMargin(0, 0, 0, gap)
+        local btn = UI.Create("DButton", body)
+        btn:Dock(TOP); btn:DockMargin(0, 0, U(8), gap)
         btn:SetTall(rowH)
         btn:SetTooltip(text)
         btn:SetText("")
         btn:SetEnabled(cur.active ~= false)
 
         function btn:Paint(bw, bh)
-            local c = cur and cur.counts[i] or 0
-            local bg = Color(40, 40, 52)
-            if cur and cur.mine == i then
-                bg = Color(70, 110, 200)
-            elseif self:IsHovered() then
-                bg = Color(58, 58, 74)
-            end
-
-            draw.RoundedBox(6, 0, 0, bw, bh, bg)
-            draw.SimpleText(SherlockHNS.UI.Fit(text, "DermaDefaultBold", bw - 110), "DermaDefaultBold", 12, bh / 2,
-                color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-            draw.SimpleText(c .. (c == 1 and " voto" or " votos"), "DermaDefault", bw - 12, bh / 2,
-                Color(190, 190, 190), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+            if not cur then return true end
+            DrawOption(0, 0, bw, bh, text, cur.counts[i] or 0, Total(cur.counts), cur.mine == i, false,
+                self:IsHovered())
+            return true
         end
 
         function btn:DoClick()
@@ -182,39 +200,42 @@ hook.Add("Think", "SherlockHNS_PollKey", function()
     end
 end)
 
--- ===== Aviso na tela (provisório) =====
+-- ===== Aviso na tela =====
 hook.Add("HUDPaint", "SherlockHNS_PollHint", function()
-    if not SherlockHNS.UI.GameplayVisible() then return end
+    if not UI.GameplayVisible() then return end
     if not cur or IsValid(panel) then return end
     if SH.IsMenuOpen and SH.IsMenuOpen() then return end
 
-    local x, y = ScrW() / 2, SherlockHNS.UI.HUDY("poll")
-    if cur.active == false then
-        local total = cur.total or 0
-        local height = 42 + #cur.options * 17
-        draw.RoundedBox(8, x - 300, y - 14, 600, height, Color(15, 15, 20, 225))
-        draw.SimpleTextOutlined("RESULTADO DA ENQUETE", "DermaDefaultBold", x, y, Color(255, 210, 95),
-            TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
-        draw.SimpleTextOutlined(cur.question, "DermaDefault", x, y + 18, color_white,
-            TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+    local U = UI.Unit
+    local y = UI.HUDY("poll")
+    local w = math.min(U(520), ScrW() - 32)
+    local x = ScrW() / 2 - w / 2
+    local pad = UI.S("md")
+    local qFont = UI.Font(UI.Type.body, 700)
 
+    if cur.active == false then
+        local total = cur.total or Total(cur.counts)
+        local rowH, gap = U(26), U(4)
+        local h = pad * 2 + U(40) + #cur.options * (rowH + gap)
+        UI.DrawHUDBox(x, y, w, h, C.success)
+        UI.DrawLabel("RESULTADO DA ENQUETE", x + pad, y + pad, C.success)
+        draw.SimpleText(UI.Fit(cur.question, qFont, w - pad * 2), qFont, x + pad, y + pad + U(16), C.text)
         for i, option in ipairs(cur.options) do
-            local votes = cur.counts[i] or 0
-            local pct = total > 0 and math.floor(votes / total * 100 + 0.5) or 0
             local won = table.HasValue(cur.winners or {}, i)
-            local label = ("%s%s  •  %d (%d%%)"):format(won and "✓ " or "", option, votes, pct)
-            draw.SimpleTextOutlined(label, "DermaDefault", x, y + 39 + (i - 1) * 17,
-                won and Color(150, 230, 155) or Color(220, 220, 220),
-                TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+            DrawOption(x + pad, y + pad + U(40) + (i - 1) * (rowH + gap), w - pad * 2, rowH, option,
+                cur.counts[i] or 0, total, cur.mine == i, won, false)
         end
         return
     end
 
-    local txt = "ENQUETE: " .. cur.question
-    if cur.mine then txt = txt .. "  (seu voto: " .. cur.options[cur.mine] .. ")" end
-
-    draw.SimpleTextOutlined(txt, "DermaDefaultBold", x, y, color_white,
-        TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
-    draw.SimpleTextOutlined("Segure " .. SherlockHNS.Keys.Name("poll") .. " para votar", "DermaDefault", x,
-        y + 18, Color(200, 200, 200), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+    local h = U(62)
+    UI.DrawHUDBox(x, y, w, h)
+    local right = cur.endAt > 0 and (math.max(0, math.ceil(cur.endAt - CurTime())) .. "s") or nil
+    UI.DrawLabel("ENQUETE", x + pad, y + pad)
+    if right then UI.DrawLabel(right, x + w - pad, y + pad, C.muted, TEXT_ALIGN_RIGHT) end
+    draw.SimpleText(UI.Fit(cur.question, qFont, w - pad * 2), qFont, x + pad, y + pad + U(16), C.text)
+    local hint = cur.mine and ("Seu voto: " .. cur.options[cur.mine] .. "  ·  segure " .. SherlockHNS.Keys.Name("poll") .. " para trocar")
+        or ("Segure " .. SherlockHNS.Keys.Name("poll") .. " para votar")
+    local hf = UI.Font(UI.Type.caption)
+    draw.SimpleText(UI.Fit(hint, hf, w - pad * 2), hf, x + pad, y + h - pad, C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_BOTTOM)
 end)

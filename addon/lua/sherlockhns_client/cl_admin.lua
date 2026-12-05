@@ -61,7 +61,8 @@ end)
 -- ===== Auditoria (Kill API / Abilities API) =====
 local audit   = {} -- [pill] = { k, a }
 local ST_TEXT = { [0] = "-", "OK", "Não", "Parcial" }
-local ST_COL  = { [0] = Color(130, 130, 130), Color(40, 150, 60), Color(200, 50, 50), Color(210, 130, 20) }
+local AC      = SherlockHNS.UI.Colors
+local ST_COL  = { [0] = AC.subtle, AC.success, AC.danger, AC.warning }
 
 net.Receive("sherlockhns_pillaudit_sync", function()
     local n = net.ReadUInt(16)
@@ -109,14 +110,16 @@ hook.Add("HUDPaint", "HNS_DrawSpawnLabels", function()
     local function Label(sp, text, col)
         local s = Vector(sp.x, sp.y, sp.z + 80):ToScreen()
         if s.visible then
-            draw.SimpleTextOutlined(text, "DermaDefaultBold", s.x, s.y, col,
-                TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+            local font = SherlockHNS.UI.Font(13, 800)
+            surface.SetFont(font)
+            local tw = surface.GetTextSize(text)
+            SherlockHNS.UI.DrawBadge(text, s.x - tw / 2 - SherlockHNS.UI.S("sm"), s.y, col, false, font)
         end
     end
 
-    if spawns.killer then Label(spawns.killer, "KILLER", Color(200, 80, 255)) end
+    if spawns.killer then Label(spawns.killer, "KILLER", AC.killer) end
     for i, sp in ipairs(spawns.runners or {}) do
-        Label(sp, "Runner #" .. i, Color(80, 160, 255))
+        Label(sp, "Runner #" .. i, AC.runner)
     end
 end)
 
@@ -472,7 +475,7 @@ local function BuildSpawnsTab(sheet)
     spawnInfo = SherlockHNS.UI.Create("DLabel", pnl)
     spawnInfo:Dock(TOP)
     spawnInfo:SetTall(24)
-    spawnInfo:SetFont("DermaDefaultBold")
+    spawnInfo:SetFont(UI.Font(16, 700))
     spawnInfo:SetDark(true)
     spawnInfo:SetText("Mapa: " .. game.GetMap())
 
@@ -813,15 +816,23 @@ local function OpenPanel()
     side:Dock(LEFT)
     side:SetWide(220)
     side:DockMargin(0, 0, 6, 0)
-    side.Paint = function(_, w, h) draw.RoundedBox(6, 0, 0, w, h, C.surface) end
-    side:DockPadding(6, 6, 6, 6)
+    side.Paint = function(_, w, h) UI.DrawBox(0, 0, w, h, C.surface, C.border, UI.R("md")) end
+    side:DockPadding(8, 8, 8, 8)
 
-    -- status da rodada (sempre visível)
-    local status = UI.Create("DLabel", side)
+    -- status da rodada (sempre visível): estado em destaque, mapa e contagem abaixo
+    local status = UI.Create("DPanel", side)
     status:Dock(TOP)
-    status:SetTall(54)
-    status:SetWrap(true)
-    status:SetContentAlignment(7)
+    status:SetTall(64)
+    function status:Paint(w, h)
+        draw.RoundedBox(UI.R("sm"), 0, 0, w, h, C.background)
+        surface.SetDrawColor(C.accent)
+        surface.DrawRect(0, 6, 3, h - 12)
+        local lines = self.lines or {}
+        draw.SimpleText(UI.Fit(lines[1] or "", UI.Font(15, 800), w - 20), UI.Font(15, 800), 12, 8, C.accent)
+        draw.SimpleText(UI.Fit(lines[2] or "", UI.Font(13), w - 20), UI.Font(13), 12, 27, C.text)
+        draw.SimpleText(UI.Fit(lines[3] or "", UI.Font(13), w - 20), UI.Font(13), 12, 44, C.muted)
+    end
+    function status:SetText(txt) self.lines = string.Explode("\n", txt) end
     function status:Think()
         local state = GetGlobalInt("sherlockhns_state", ROUND_WAITING)
         local endAt = GetGlobalFloat("sherlockhns_state_end", 0)
@@ -832,7 +843,7 @@ local function OpenPanel()
 
         local t = SherlockHNS.StateNames[state] or "?"
         if endAt > 0 then t = t .. " (" .. math.max(0, math.ceil(endAt - CurTime())) .. "s)" end
-        local txt = ("%s\n%s\n%d jogadores | %d runners vivos"):format(t, game.GetMap(), player.GetCount(), alive)
+        local txt = ("%s\n%s\n%d jogadores  ·  %d runners vivos"):format(string.upper(t), game.GetMap(), player.GetCount(), alive)
         if txt ~= self.txt then
             self.txt = txt
             self:SetText(txt)
@@ -854,16 +865,17 @@ local function OpenPanel()
     auto:SetValue(GetGlobalBool("sherlockhns_auto", true))
     function auto:OnChange(val) SendConfig("AutoMatch", val and 1 or 0) end
 
-    local function QBtn(text, action)
+    local function QBtn(text, action, variant)
         local b = UI.Create("DButton", quick)
+        UI.SetVariant(b, variant)
         b:Dock(BOTTOM)
         b:DockMargin(0, UI.Metrics.gap, 0, 0)
         b:SetTall(UI.Metrics.button)
         b:SetText(text)
         b.DoClick = function() SendAction(action) end
     end
-    QBtn("Cancelar rodada", "cancel")
-    QBtn("Iniciar rodada", "start")
+    QBtn("Cancelar rodada", "cancel", "danger")
+    QBtn("Iniciar rodada", "start", "primary")
 
     -- busca
     local search = UI.Create("DTextEntry", side)
@@ -883,9 +895,14 @@ local function OpenPanel()
 
     local title = UI.Create("DLabel", content)
     title:Dock(TOP)
-    title:SetTall(26)
-    title:DockMargin(4, 0, 0, 4)
-    title:SetFont(UI.Font(20, 700))
+    title:SetTall(34)
+    title:DockMargin(4, 0, 0, 8)
+    title:SetFont(UI.Display(UI.Type.title))
+    title:SetContentAlignment(1)
+    function title:PaintOver(w, h)
+        surface.SetDrawColor(C.accent)
+        surface.DrawRect(0, h - 3, 48, 3)
+    end
 
     local pages, current = {}, nil
 
@@ -1034,7 +1051,7 @@ local function OpenPanel()
         b:SetTooltip(opt.text .. "\n" .. opt.item.group .. " › " .. where)
         b.DoClick = function() Focus(opt) end
         b.Paint = function(self, w, h)
-            if self:IsHovered() then draw.RoundedBox(4, 0, 0, w, h, C.border) end
+            if self:IsHovered() then draw.RoundedBox(UI.R("sm"), 0, 0, w, h, C.raised) end
             local f, small = UI.Font(16), UI.Font(13)
             draw.SimpleText(UI.Fit(opt.text, f, w - 20), f, 10, h / 2 - 1, C.text,
                 TEXT_ALIGN_LEFT, TEXT_ALIGN_BOTTOM)
@@ -1060,8 +1077,8 @@ local function OpenPanel()
                 head:Dock(TOP)
                 head:DockMargin(6, 10, 0, 2)
                 head:SetTall(16)
-                head:SetFont("DermaDefaultBold")
-                head:SetTextColor(C.muted)
+                head:SetFont(UI.Font(UI.Type.caption, 700))
+                head:SetTextColor(C.subtle)
                 head:SetText(string.upper(g.title))
 
                 for _, it in ipairs(shown) do
@@ -1077,11 +1094,11 @@ local function OpenPanel()
                     b.Paint = function(self, w, h)
                         local on = activeId == it.id
                         if on then
-                            draw.RoundedBox(4, 0, 0, w, h, C.raised)
+                            draw.RoundedBox(UI.R("sm"), 0, 0, w, h, C.raised)
                             surface.SetDrawColor(C.accent)
                             surface.DrawRect(0, 4, 3, h - 8)
                         elseif self:IsHovered() then
-                            draw.RoundedBox(4, 0, 0, w, h, C.border)
+                            draw.RoundedBox(UI.R("sm"), 0, 0, w, h, C.raised)
                         end
                         if mat then
                             surface.SetDrawColor(255, 255, 255, 255)
@@ -1090,7 +1107,7 @@ local function OpenPanel()
                         end
                         local f = UI.Font(16)
                         draw.SimpleText(UI.Fit(it.label, f, w - 40), f, 34, h / 2,
-                            on and color_white or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                            on and C.accent or C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
                         return true
                     end
                 end
@@ -1105,8 +1122,8 @@ local function OpenPanel()
             head:Dock(TOP)
             head:DockMargin(6, 10, 0, 2)
             head:SetTall(16)
-            head:SetFont("DermaDefaultBold")
-            head:SetTextColor(C.muted)
+            head:SetFont(UI.Font(UI.Type.caption, 700))
+            head:SetTextColor(C.subtle)
             head:SetText(#results > 0 and ("OPÇÕES (" .. #results .. ")") or "OPÇÕES — nenhuma encontrada")
 
             for i = 1, math.min(#results, MAX_RESULTS) do

@@ -23,20 +23,16 @@ function SWEP:DrawHUD()
     local hTxt = (h == 0) and "livre" or tostring(h)
     local sw, sh = ScrW(), ScrH()
 
-    draw.SimpleTextOutlined("BARREIRA ANTI-LOOP  |  Altura: " .. hTxt .. "  |  " ..
+    local UI = SherlockHNS.UI
+    UI.DrawToolHUD("BARREIRA ANTI-LOOP  ·  Altura " .. hTxt .. "  ·  " ..
         (self:GetHasA() and "clique no canto B" or "clique no canto A"),
-        "DermaDefaultBold", sw / 2, sh - 110, Color(255, 120, 120),
-        TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
-    draw.SimpleTextOutlined("M1: canto  |  M2: cancelar / remover na mira  |  R: altura",
-        "DermaDefault", sw / 2, sh - 88, Color(200, 200, 200),
-        TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+        "M1 canto  ·  M2 cancelar / remover na mira  ·  R altura", UI.Colors.danger)
 
     -- IDs flutuando no centro de cada barreira
     for _, b in ipairs(ents.FindByClass("hns_barrier")) do
         local scr = b:GetPos():ToScreen()
         if scr.visible then
-            draw.SimpleTextOutlined("#" .. b:GetBarrierId(), "DermaDefaultBold", scr.x, scr.y,
-                Color(255, 200, 200), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+            UI.DrawBadge("#" .. b:GetBarrierId(), scr.x - UI.Unit(16), scr.y, UI.Colors.danger)
         end
     end
 end

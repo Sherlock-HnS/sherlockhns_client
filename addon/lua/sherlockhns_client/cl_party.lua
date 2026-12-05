@@ -6,12 +6,13 @@ local SH          = SherlockHNS
 local P           = SH.Party
 local ACT         = P.ACT
 
-local COL_ACCENT  = Color(180, 136, 0)
-local COL_DIM     = Color(190, 190, 190)
-local COL_PANEL   = Color(15, 15, 20, 235)
-local COL_ALIVE   = Color(90, 220, 120)
-local COL_DEAD    = Color(230, 80, 80)
-local COL_AURA    = Color(90, 255, 140)
+local UI          = SherlockHNS.UI
+local C           = UI.Colors
+local COL_ACCENT  = C.accent
+local COL_DIM     = C.muted
+local COL_ALIVE   = C.success
+local COL_DEAD    = C.danger
+local COL_AURA    = Color(90, 255, 140) -- cor do efeito 3D (halo), não da interface
 
 local cvPartyAura = CreateClientConVar("hns_party_aura", "1", true, false,
     "Mostra a aura dos amigos da party (0/1).", 0, 1)
@@ -147,21 +148,20 @@ hook.Add("DrawOverlay", "SherlockHNS_PartyToasts", function()
         local x = ScrW() - w - U(24) + (1 - e) * (w + U(40))
         local y = U(120) + (i - 1) * (h + gap)
 
-        draw.RoundedBox(U(10), x, y, w, h, COL_PANEL)
-        surface.SetDrawColor(COL_ACCENT)
-        surface.DrawRect(x, y + U(12), U(4), h - U(24))
+        UI.DrawHUDBox(x, y, w, h)
+        local pad = UI.S("lg")
 
-        draw.SimpleText("CONVITE DE PARTY", Font(14), x + U(20), y + U(12), COL_ACCENT)
-        draw.SimpleText(t.name, Font(24), x + U(20), y + U(30), color_white)
-        draw.SimpleText(t.public and "Party pública" or "Party privada", Font(15, 500),
-            x + U(20), y + U(58), COL_DIM)
-        draw.SimpleText("[" .. kAccept .. "] Aceitar     [" .. kDecline .. "] Recusar", Font(15),
-            x + w - U(16), y + U(58), color_white, TEXT_ALIGN_RIGHT)
+        UI.DrawLabel("CONVITE DE PARTY", x + pad, y + U(12))
+        draw.SimpleText(UI.Fit(t.name, UI.Display(UI.Type.title), w - pad * 2), UI.Display(UI.Type.title),
+            x + pad, y + U(30), C.text)
+        draw.SimpleText(t.public and "Party pública" or "Party privada", Font(14, 500),
+            x + pad, y + U(60), COL_DIM)
+        draw.SimpleText("[" .. kAccept .. "] Aceitar   [" .. kDecline .. "] Recusar", Font(14),
+            x + w - pad, y + U(60), C.text, TEXT_ALIGN_RIGHT)
 
         -- barra do tempo restante
         local frac = math.Clamp((t.expires - now) / t.total, 0, 1)
-        surface.SetDrawColor(COL_ACCENT.r, COL_ACCENT.g, COL_ACCENT.b, 210)
-        surface.DrawRect(x + U(12), y + h - U(8), (w - U(24)) * frac, U(3))
+        UI.DrawProgress(x + pad, y + h - U(14), w - pad * 2, math.max(3, U(4)), frac)
     end
 end)
 
@@ -305,7 +305,8 @@ local function DrawCard(m, slot, x, y, w, h, lp, now, leader)
 
     -- fundo; pisca vermelho logo depois da morte
     local flash = diedAt[m] and math.max(0, 1 - (now - diedAt[m]) / DEATH_FLASH) or 0
-    draw.RoundedBox(U(6), x, y, w, h, Color(15 + 140 * flash, 15, 20, 205))
+    draw.RoundedBox(UI.R("md"), x, y, w, h, C.hud)
+    if flash > 0 then draw.RoundedBox(UI.R("md"), x, y, w, h, UI.Alpha(C.danger, 140 * flash)) end
     draw.RoundedBoxEx(U(4), x, y, U(4), h, ColorAlpha(slotCol, 255 * dim), true, false, true, false)
 
     local pad  = U(6)
@@ -340,7 +341,7 @@ local function DrawCard(m, slot, x, y, w, h, lp, now, leader)
 
     local name = (m == leader and "★ " or "") .. Shorten(m:Nick(), 20)
     name = SherlockHNS.UI.Fit(name, Font(16), right - tx - distW)
-    draw.SimpleText(name, Font(16), tx, y + h * 0.3, Color(255, 255, 255, 255 * (alive and 1 or 0.6)),
+    draw.SimpleText(name, Font(16), tx, y + h * 0.3, alive and C.text or C.subtle,
         TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
     draw.SimpleText(SherlockHNS.UI.Fit(txt, Font(13), right - tx), Font(13), tx, y + h * 0.72, col,
         TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
@@ -351,7 +352,7 @@ local function DrawCompact(m, slot, x, y, w, h, leader)
     local slotCol = SlotColor(slot)
     local txt, col = P.Status(m)
 
-    draw.RoundedBox(U(4), x, y, w, h, Color(15, 15, 20, 200))
+    draw.RoundedBox(UI.R("sm"), x, y, w, h, C.hud)
     draw.RoundedBoxEx(U(4), x, y, U(3), h, ColorAlpha(slotCol, alive and 255 or 140), true, false, true, false)
     draw.RoundedBox(U(3), x + U(10), y + h / 2 - U(3), U(6), U(6), col)
 
@@ -359,7 +360,7 @@ local function DrawCompact(m, slot, x, y, w, h, leader)
     local statusW = surface.GetTextSize(txt)
     local name = SherlockHNS.UI.Fit((m == leader and "★ " or "") .. Shorten(m:Nick(), 18), Font(14),
         w - U(34) - statusW)
-    draw.SimpleText(name, Font(14), x + U(22), y + h / 2, Color(255, 255, 255, alive and 255 or 150),
+    draw.SimpleText(name, Font(14), x + U(22), y + h / 2, alive and C.text or C.subtle,
         TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
     draw.SimpleText(txt, Font(13), x + w - U(8), y + h / 2, col, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 end
@@ -410,10 +411,10 @@ hook.Add("HUDPaint", "SherlockHNS_PartyHUD", function()
         if m:Alive() and not IsBystander(m) then alive = alive + 1 end
     end
 
-    draw.SimpleText("PARTY", Font(14), x, y, COL_ACCENT)
-    surface.SetFont(Font(14))
+    UI.DrawLabel("PARTY", x, y)
+    surface.SetFont(UI.Font(UI.Type.caption, 700))
     local hw = surface.GetTextSize("PARTY ")
-    draw.SimpleText(("%d/%d vivos"):format(alive, #others), Font(13, 500), x + hw + U(4), y + U(1), COL_DIM)
+    draw.SimpleText(("%d/%d vivos"):format(alive, #others), UI.Font(UI.Type.caption), x + hw + U(4), y, COL_DIM)
     y = y + U(20)
 
     local limit = math.max(1, math.floor(available / (rowH + gap)))
@@ -577,7 +578,7 @@ hook.Add("HUDPaint", "SherlockHNS_PartyNames", function()
             draw.SimpleTextOutlined(Initial(k.m), Font(12), k.x, k.y - r * 2 - U(2), ColorAlpha(color_white, 255 * a),
                 TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM, 1, Color(0, 0, 0, 180 * a))
         else
-            draw.RoundedBox(U(4), k.bx, k.by, k.bw, k.bh, Color(14, 14, 18, 190 * a))
+            draw.RoundedBox(UI.R("sm"), k.bx, k.by, k.bw, k.bh, UI.Alpha(C.hud, C.hud.a * a))
             surface.SetDrawColor(col.r, col.g, col.b, 255 * a)
             surface.DrawRect(k.bx, k.by + k.bh - U(2), k.bw, U(2))
             -- pontinha apontando para a cabeça
@@ -616,7 +617,7 @@ function P.BuildTab(parent, ui)
         l:Dock(TOP)
         l:DockMargin(0, 0, 0, UU(6))
         l:SetTall(UU(26))
-        l:SetFont(F(17, 500))
+        l:SetFont(F(16))
         l:SetTextColor(ui.dim)
         l:SetText(text)
     end
@@ -639,7 +640,7 @@ function P.BuildTab(parent, ui)
             b:Dock(RIGHT)
             b:DockMargin(UU(6), UU(6), UU(6), UU(6))
             b:SetWide(bw)
-            b:SetFont(F(16))
+            b:SetFont(F(15, 600))
             b:SetText(def[1])
             b:SetEnabled(def[3] ~= false)
             b.DoClick = def[2]
@@ -647,11 +648,12 @@ function P.BuildTab(parent, ui)
         local used = #(buttons or {}) * (bw + UU(12))
 
         function row:Paint(w, h)
-            draw.RoundedBox(6, 0, 0, w, h, Color(255, 255, 255, 10))
+            UI.DrawBox(0, 0, w, h, C.surface, C.border, UI.R("sm"))
             local left, right, col = leftFn()
-            draw.SimpleText(left, F(18), UU(14), h / 2, color_white, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+            draw.SimpleText(UI.Fit(left, F(16, 600), w - used - UU(120)), F(16, 600), UU(14), h / 2, C.text,
+                TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
             if right then
-                draw.SimpleText(right, F(16), w - used - UU(14), h / 2, col or ui.dim,
+                draw.SimpleText(right, F(14, 700), w - used - UU(14), h / 2, col or ui.dim,
                     TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
             end
         end

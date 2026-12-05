@@ -1,11 +1,17 @@
 -- Roleta (cliente): resultado autoritativo do servidor (sv_roulette.lua), grade paginada.
 -- Servidor: gamemode/sv_roulette.lua | Estado: ROUND_ROULETTE (shared.lua)
 
-local gold, dim = Color(218, 181, 100), Color(150, 151, 155)
+local UI = SherlockHNS.UI
+local C = UI.Colors
+local gold, dim = C.accent, C.muted
+local BG = C.background
 
-for name, size in pairs({ Title = 36, Name = 26, Body = 18, Label = 15, Hero = 44, Pill = 30 }) do
+-- Títulos/nomes na fonte de títulos do tema; rótulos e textos em Tahoma.
+local display = UI.DisplayFamily()
+for name, def in pairs({ Title = { 36, display }, Name = { 26, display }, Body = { 18, "Tahoma" },
+    Label = { 14, "Tahoma" }, Hero = { 44, display }, Pill = { 30, display } }) do
     surface.CreateFont("PR_Roll_" .. name, {
-        font = "Trebuchet MS", size = size, weight = 800, antialias = true, extended = true,
+        font = def[2], size = def[1], weight = def[2] == "Tahoma" and 700 or 500, antialias = true, extended = true,
     })
 end
 
@@ -136,7 +142,7 @@ local function CreatePillArtwork(parent, id, cover)
         art.Paint = function(_, w, h)
             local size = math.min(w, h) * 0.72
             local x, y = (w - size) / 2, (h - size) / 2
-            draw.RoundedBox(12, x, y, size, size, Color(100, 25, 35))
+            draw.RoundedBox(UI.R("lg"), x, y, size, size, C.danger)
             for _, p in ipairs(PLACEHOLDER_DOTS) do
                 local r = math.max(3, size * 0.065)
                 draw.RoundedBox(r, x + size * p[1] - r, y + size * p[2] - r, r * 2, r * 2, color_white)
@@ -166,7 +172,7 @@ local function CreatePillArtwork(parent, id, cover)
     end
 
     art.Paint = function(_, w, h)
-        draw.SimpleText("SEM IMAGEM", "DermaDefaultBold", w / 2, h / 2, Color(140, 145, 150),
+        draw.SimpleText("SEM IMAGEM", "PR_Roll_Label", w / 2, h / 2, C.subtle,
             TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
     end
 
@@ -204,6 +210,7 @@ local function showRoulette(players, selected, duration)
 
     local frame = vgui.Create("DFrame")
     activeFrame = frame
+    frame:SetSkin("SherlockHNS")
     frame:SetSize(ScrW(), ScrH())
     frame:SetPos(0, 0)
     frame:SetTitle("")
@@ -227,19 +234,21 @@ local function showRoulette(players, selected, duration)
 
     frame.Paint = function(self, w, h)
         Derma_DrawBackgroundBlur(self, blurStart)
-        surface.SetDrawColor(0, 0, 0, 185)
+        surface.SetDrawColor(C.overlay)
         surface.DrawRect(0, 0, w, h)
 
-        draw.SimpleText("S O R T E I O", "PR_Roll_Label", w / 2, headingY, gold, TEXT_ALIGN_CENTER)
+        draw.SimpleText("SORTEIO", "PR_Roll_Label", w / 2, headingY, gold, TEXT_ALIGN_CENTER)
 
         local title = final and (#selected == 1 and "O KILLER FOI ESCOLHIDO" or "OS KILLERS FORAM ESCOLHIDOS")
             or "SORTEANDO OS PRÓXIMOS KILLERS"
         draw.SimpleText(FitText(title, "PR_Roll_Title", width - 24), "PR_Roll_Title", w / 2, headingY + 22,
-            color_white, TEXT_ALIGN_CENTER)
+            C.text, TEXT_ALIGN_CENTER)
+        surface.SetDrawColor(gold)
+        surface.DrawRect(w / 2 - 24, headingY + 60, 48, 3)
         draw.SimpleText(
             final and "Prepare-se. A caçada está prestes a começar."
             or "Aguarde a revelação dos jogadores e suas Pills.",
-            "PR_Roll_Body", w / 2, headingY + 64, dim, TEXT_ALIGN_CENTER)
+            "PR_Roll_Body", w / 2, headingY + 70, dim, TEXT_ALIGN_CENTER)
 
         if pages > 1 then
             draw.SimpleText("KILLERS • PÁGINA " .. page .. " / " .. pages, "PR_Roll_Label", w / 2, h - 25,
@@ -296,7 +305,7 @@ local function showRoulette(players, selected, duration)
             art:SetZPos(-1) -- por baixo do avatar e do PaintOver
         end
 
-        card.Paint = function(_, w, h) draw.RoundedBox(2, 0, 0, w, h, Color(5, 8, 7, 250)) end
+        card.Paint = function(_, w, h) UI.DrawPanel(0, 0, w, h, BG) end
 
         card.PaintOver = function(self, w, h)
             if final then
@@ -304,16 +313,16 @@ local function showRoulette(players, selected, duration)
                 local fadeW = (w - artX) * 0.8
                 for step = 0, 47 do
                     local fraction = step / 47
-                    surface.SetDrawColor(5, 8, 7, 255 * (1 - fraction))
+                    surface.SetDrawColor(BG.r, BG.g, BG.b, 255 * (1 - fraction))
                     surface.DrawRect(artX + fraction * fadeW, 1, fadeW / 47 + 1, h - 2)
-                    surface.SetDrawColor(5, 8, 7, 245 * fraction)
+                    surface.SetDrawColor(BG.r, BG.g, BG.b, 245 * fraction)
                     surface.DrawRect(artX, h - 140 + fraction * 140, w - artX, 4)
                 end
             end
 
-            surface.SetDrawColor(gold.r, gold.g, gold.b, 160)
-            surface.DrawOutlinedRect(0, 0, w, h, 1)
-            surface.DrawRect(avatarX - 5, avatarY, 4, avatarSize)
+            surface.SetDrawColor(gold.r, gold.g, gold.b, 255)
+            surface.DrawRect(UI.R("lg"), 0, w - UI.R("lg") * 2, 2)
+            surface.DrawRect(avatarX - 5, avatarY, 3, avatarSize)
 
             draw.SimpleText("JOGADOR " .. index, "PR_Roll_Label", 24, 22, dim)
             draw.SimpleText(final and "CONFIRMADO" or "SORTEANDO", "PR_Roll_Label", w - 24, 22, gold, TEXT_ALIGN_RIGHT)
@@ -337,7 +346,7 @@ local function showRoulette(players, selected, duration)
                 nameY + (hero and 92 or 46), gold)
 
             if not final then
-                draw.RoundedBox(4, avatarX, avatarY, avatarSize, avatarSize, Color(36, 36, 33))
+                draw.RoundedBox(UI.R("md"), avatarX, avatarY, avatarSize, avatarSize, C.surface)
                 draw.SimpleText("?", "PR_Roll_Title", avatarX + avatarSize / 2, avatarY + avatarSize / 2, dim,
                     TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
             end
@@ -350,7 +359,7 @@ local function showRoulette(players, selected, duration)
 
             local pill = final and tostring(sel.pillName or sel.pillType or "Sem pill") or "Revelada ao final"
             local font = hero and "PR_Roll_Pill" or "PR_Roll_Name"
-            draw.SimpleText(FitText(pill, font, w - pillX - 22), font, pillX, pillY + 24, color_white)
+            draw.SimpleText(FitText(pill, font, w - pillX - 22), font, pillX, pillY + 24, C.text)
         end
 
         cards[#cards + 1] = card

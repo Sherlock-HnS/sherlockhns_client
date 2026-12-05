@@ -8,9 +8,11 @@ local activeTab
 local rankData, rankBody
 local closedUntil = 0
 
-local COL_ACCENT  = Color(180, 136, 0)
-local COL_DIM     = Color(190, 190, 190)
-local COL_PANEL   = Color(15, 15, 20, 245)
+local UI          = SherlockHNS.UI
+local C           = UI.Colors
+local COL_ACCENT  = C.accent
+local COL_DIM     = C.muted
+local COL_PANEL   = C.background
 
 -- Escurecimento (0-255)
 local DIM_FULL    = 225 -- fundo = mundo (câmera do mapa) e overlay do F2
@@ -22,9 +24,12 @@ local function U(v)
     return SherlockHNS.UI.Unit(v)
 end
 
-local menuFamily = system.IsLinux() and "vcr_osd_mono" or "VCR OSD Mono"
+-- Corpo em Tahoma (igual ao painel admin); títulos e navegação em VCR OSD Mono.
 local function F(size, weight)
-    return SherlockHNS.UI.Font(size, weight or 500, menuFamily)
+    return UI.Font(size, weight or 500)
+end
+local function D(size, weight)
+    return UI.Display(size, weight)
 end
 
 function SH.IsMenuOpen()
@@ -98,22 +103,24 @@ local function BuildRank(parent)
     info:Dock(TOP)
     info:SetTall(U(26))
     info:DockMargin(0, 0, 0, U(14))
-    info:SetFont(F(18))
+    info:SetFont(F(16))
     info:SetTextColor(COL_DIM)
     info:SetText("Carregando...")
 
     local header = SherlockHNS.UI.Create("DPanel", parent)
     header:Dock(TOP)
     header:SetTall(U(30))
-    header:DockMargin(0, 0, U(16), U(6))
+    header:DockMargin(0, 0, U(16), U(4))
     function header:Paint(w, h)
         local c = RankCols(w)
-        draw.SimpleText("#", F(15), U(14), h / 2, COL_ACCENT, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        draw.SimpleText("Jogador", F(15), U(80), h / 2, COL_ACCENT, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-        draw.SimpleText("Pontos", F(15), c.pts, h / 2, COL_ACCENT, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-        draw.SimpleText("Vitórias", F(15), c.wins, h / 2, COL_ACCENT, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-        draw.SimpleText("Kills", F(15), c.kills, h / 2, COL_ACCENT, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-        draw.SimpleText("Rodadas", F(15), c.rounds, h / 2, COL_ACCENT, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+        UI.DrawLabel("#", U(14), h / 2, C.subtle, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        UI.DrawLabel("JOGADOR", U(80), h / 2, C.subtle, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        UI.DrawLabel("PONTOS", c.pts, h / 2, C.subtle, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+        UI.DrawLabel("VITÓRIAS", c.wins, h / 2, C.subtle, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+        UI.DrawLabel("KILLS", c.kills, h / 2, C.subtle, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+        UI.DrawLabel("RODADAS", c.rounds, h / 2, C.subtle, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+        surface.SetDrawColor(C.border)
+        surface.DrawRect(0, h - 1, w, 1)
     end
 
     local scroll = SherlockHNS.UI.Create("DScrollPanel", parent)
@@ -137,7 +144,7 @@ local function BuildRank(parent)
             local empty = SherlockHNS.UI.Create("DLabel", self)
             empty:Dock(TOP)
             empty:SetTall(U(40))
-            empty:SetFont(F(18))
+            empty:SetFont(F(16))
             empty:SetTextColor(COL_DIM)
             empty:SetText("Ninguém pontuou ainda.")
             return
@@ -150,28 +157,23 @@ local function BuildRank(parent)
                 name = string.sub(name, 1, utf8.offset(name, 25) - 1) .. "…"
             end
 
-            local bg = r.me and Color(180, 136, 0, 90)
-                or (i % 2 == 0 and Color(255, 255, 255, 10) or Color(255, 255, 255, 4))
-            local posCol = (i == 1 and Color(255, 210, 70))
-                or (i == 2 and Color(210, 210, 225))
-                or (i == 3 and Color(210, 140, 80))
-                or color_white
+            local posCol = UI.RankColor(i)
 
             local row = SherlockHNS.UI.Create("DPanel", self)
             row:Dock(TOP)
             row:SetTall(U(38))
-            row:DockMargin(0, 0, 0, U(4))
+            row:DockMargin(0, 0, U(8), U(2))
             function row:Paint(w, h)
                 local c = RankCols(w)
-                draw.RoundedBox(6, 0, 0, w, h, bg)
-                draw.SimpleText("#" .. i, F(18), U(14), h / 2, posCol, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-                draw.SimpleText(SherlockHNS.UI.Fit(name, F(18), c.pts - U(80) - math.min(U(125), w * 0.14)), F(18), U(80),
-                    h / 2, r.me and COL_ACCENT or color_white,
+                UI.DrawRow(0, 0, w, h, r.me and "highlight" or (self:IsHovered() and "hover"), i)
+                draw.SimpleText("#" .. i, D(20), U(14), h / 2, posCol, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                draw.SimpleText(UI.Fit(name, F(17, 600), c.pts - U(80) - math.min(U(125), w * 0.14)), F(17, 600), U(80),
+                    h / 2, r.me and COL_ACCENT or C.text,
                     TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-                draw.SimpleText(r.score, F(18), c.pts, h / 2, color_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-                draw.SimpleText(r.wins, F(18), c.wins, h / 2, color_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-                draw.SimpleText(r.kills, F(18), c.kills, h / 2, color_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
-                draw.SimpleText(r.rounds, F(18), c.rounds, h / 2, color_white, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+                draw.SimpleText(r.score, F(17, 700), c.pts, h / 2, C.accent, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+                draw.SimpleText(r.wins, F(17), c.wins, h / 2, C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+                draw.SimpleText(r.kills, F(17), c.kills, h / 2, C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+                draw.SimpleText(r.rounds, F(17), c.rounds, h / 2, C.muted, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
             end
         end
     end
@@ -195,7 +197,7 @@ local function BuildGeneral(scroll, ui)
         c:Dock(TOP)
         c:DockMargin(0, 0, U(16), U(10))
         c:SetTall(U(24))
-        c:SetFont(F(18))
+        c:SetFont(F(16))
         c:SetText(text)
         c:SetConVar(cvar)
     end
@@ -279,21 +281,17 @@ local function BuildSettings(parent)
         b:Dock(LEFT)
         b:DockMargin(0, 0, U(MM.gap), 0)
         b:SetWide(U(140))
-        b:SetFont(F(18))
+        b:SetFont(F(16, 600))
         b:SetText(def[2])
         b.DoClick = function()
             Switch(def[1])
             cookie.Set("hns_ui_tab_menu/settings", def[1])
         end
-        function b:Paint(w, h)
+        -- mesmo botão do skin (painel admin); a aba ativa ganha o filete dourado
+        function b:Think()
             local on = active == def[1]
-            draw.RoundedBox(6, 0, 0, w, h, Color(255, 255, 255, on and 25 or 8))
-            if on then
-                surface.SetDrawColor(COL_ACCENT)
-                surface.DrawRect(0, h - U(3), w, U(3))
-            end
-            draw.SimpleText(def[2], F(18), w / 2, h / 2, color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
-            return true
+            self.hnsActive = on
+            self:SetTextColor(on and C.text or C.muted)
         end
     end
 end
@@ -306,11 +304,11 @@ local function BuildCredits(parent)
     function p:Paint(w, h)
         local y = 0
         for _, group in ipairs(SH.Credits or {}) do
-            draw.SimpleText(group.title, F(16), 0, y, COL_ACCENT)
-            y = y + U(26)
+            UI.DrawLabel(string.upper(group.title), 0, y)
+            y = y + U(24)
             for _, n in ipairs(group.names) do
-                draw.SimpleText(n, F(26), 0, y, color_white)
-                y = y + U(36)
+                draw.SimpleText(n, D(24), 0, y, C.text)
+                y = y + U(34)
             end
             y = y + U(18)
         end
@@ -332,7 +330,7 @@ local function BuildRules(parent)
         local empty = SherlockHNS.UI.Create("DLabel", scroll)
         empty:Dock(TOP)
         empty:SetTall(U(40))
-        empty:SetFont(F(18))
+        empty:SetFont(F(16))
         empty:SetTextColor(COL_DIM)
         empty:SetText("Nenhuma regra cadastrada.")
         return
@@ -343,7 +341,7 @@ local function BuildRules(parent)
         t:Dock(TOP)
         t:DockMargin(0, i > 1 and U(26) or 0, 0, U(6))
         t:SetTall(U(28))
-        t:SetFont(F(22))
+        t:SetFont(D(22))
         t:SetTextColor(COL_ACCENT)
         t:SetText(i .. ". " .. tostring(rule.title or ""))
 
@@ -351,8 +349,8 @@ local function BuildRules(parent)
         d:Dock(TOP)
         d:DockMargin(0, 0, U(16), 0)
         d:SetTall(U(24))
-        d:SetFont(F(18, 500))
-        d:SetTextColor(color_white)
+        d:SetFont(F(16))
+        d:SetTextColor(C.text)
         d:SetWrap(true)
         d:SetAutoStretchVertical(true)
         d:SetText(tostring(rule.text or ""))
@@ -416,7 +414,7 @@ local SHADE_MATERIAL = Material("vgui/gradient-l")
 
 local function DrawShade(h)
     local width = U(820)
-    surface.SetDrawColor(5, 5, 10, SHADE_ALPHA)
+    surface.SetDrawColor(C.overlay.r, C.overlay.g, C.overlay.b, SHADE_ALPHA)
     surface.SetMaterial(SHADE_MATERIAL)
     surface.DrawTexturedRect(0, 0, width, h)
 end
@@ -432,7 +430,7 @@ local function DrawBackground(w, h)
         surface.SetMaterial(bgMat)
         surface.DrawTexturedRect((w - dw) / 2, (h - dh) / 2, dw, dh)
     else
-        surface.SetDrawColor(10, 10, 16, 255)
+        surface.SetDrawColor(C.overlay.r, C.overlay.g, C.overlay.b, 255)
         surface.DrawRect(0, 0, w, h)
     end
 end
@@ -512,7 +510,7 @@ local LINKS = {
     {
         name = "Site", tip = "Abrir o site do Sherlock HnS",
         url = "https://sherlockhns_web.heikon100-segunda.workers.dev/",
-        color = Color(180, 136, 0), icon = DrawSiteIcon,
+        color = C.accent, icon = DrawSiteIcon,
     },
     {
         name = "YouTube", tip = "Canal do SherlockVitinho no YouTube",
@@ -545,9 +543,9 @@ local function AddLinkCard(parent)
     card:SetSize(cardW, cardH)
     card:SetPos(math.max(U(16), ScrW() - cardW - U(16)), U(36))
     function card:Paint(w, h)
-        draw.RoundedBox(U(12), 0, 0, w, h, COL_PANEL)
+        UI.DrawBox(0, 0, w, h, COL_PANEL, C.border, UI.R("lg"))
         surface.SetDrawColor(COL_ACCENT)
-        surface.DrawRect(U(14), 0, w - U(28), U(3))
+        surface.DrawRect(UI.R("lg"), 0, w - UI.R("lg") * 2, math.max(2, U(2)))
     end
 
     local size = U(72)
@@ -571,8 +569,8 @@ local function AddLinkCard(parent)
             link.icon(w / 2, y + size / 2, size / 32, link.color)
 
             local copied = self.copiedUntil > RealTime()
-            draw.SimpleText(copied and "Copiado!" or link.name, F(18), w / 2, h - U(18),
-                copied and COL_ACCENT or Color(255, 255, 255, 200 + 55 * self.hover),
+            draw.SimpleText(copied and "Copiado!" or link.name, F(15, 600), w / 2, h - U(18),
+                copied and COL_ACCENT or (self.hover > 0.5 and C.text or C.muted),
                 TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
             return true
         end
@@ -627,16 +625,18 @@ local function OpenMenu()
             surface.SetMaterial(logoMat)
             surface.DrawTexturedRect(x, U(96) + (U(120) - lh) / 2, lw, lh)
         else
-            draw.SimpleText("SHERLOCK HNS", F(76), x, U(130), color_white)
+            draw.SimpleText("SHERLOCK HNS", D(76), x, U(130), C.text)
         end
         surface.SetDrawColor(COL_ACCENT)
-        surface.DrawRect(x, U(222), U(120), U(4))
-        draw.SimpleText("HIDE AND SEEK  -  " .. game.GetMap(), F(20), x, U(238), COL_DIM)
+        surface.DrawRect(x, U(222), U(48), U(3))
+        draw.SimpleText("HIDE AND SEEK  ·  " .. game.GetMap(), D(20), x, U(236), COL_DIM)
 
         local state = GetGlobalInt("sherlockhns_state", ROUND_WAITING)
-        draw.SimpleText((SH.StateNames[state] or "?") .. "  -  " .. #SH.GetParticipants() .. " na partida",
-            F(18), x, h - U(74), COL_DIM)
-        draw.SimpleText(SH.Keys.Name("menu") .. " abre este menu", F(15), x, h - U(48), COL_DIM)
+        local sx = x + UI.DrawBadge(string.upper(SH.StateNames[state] or "?"), x, h - U(66), C.accent) + U(10)
+        draw.SimpleText(#SH.GetParticipants() .. " na partida", F(15, 600), sx, h - U(66), COL_DIM,
+            TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        draw.SimpleText(SH.Keys.Name("menu") .. " abre este menu", F(14), x, h - U(40), C.subtle,
+            TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
         if SH.Afk and SH.Afk.DrawNotice then
             local cx = U(620)
             SH.Afk.DrawNotice(cx, U(16), math.min(U(980), ScrW() - cx - U(90)), U(72))
@@ -652,10 +652,10 @@ local function OpenMenu()
     content:DockPadding(U(40), U(112), U(40), U(36))
     content:SetVisible(false)
     function content:Paint(w, h)
-        draw.RoundedBox(U(12), 0, 0, w, h, COL_PANEL)
-        draw.SimpleText(self.title or "", F(34), U(40), U(34), color_white)
-        surface.SetDrawColor(COL_ACCENT)
-        surface.DrawRect(U(40), U(86), U(60), U(3))
+        UI.DrawPanel(0, 0, w, h, COL_PANEL)
+        if activeTab ~= "outfits" then
+            UI.DrawTitle(U(40), U(36), w - U(80), self.title or "")
+        end
     end
 
     -- botões
@@ -683,6 +683,7 @@ local function OpenMenu()
     Add("settings", "Configurações", function() ShowTab("settings") end)
     Add("credits", "Créditos", function() ShowTab("credits") end)
     Add("quit", "Sair do servidor", function() RunConsoleCommand("disconnect") end)
+    items[#items].danger = true
 
     local bx, by = U(90), U(330)
     local bw, gap = U(460), U(4)
@@ -700,13 +701,16 @@ local function OpenMenu()
             self.hover = Lerp(FrameTime() * 12, self.hover, on and 1 or 0)
             local a = self.hover
 
-            surface.SetDrawColor(255, 255, 255, 18 * a)
-            surface.DrawRect(0, 0, w, h)
+            local selected = activeTab == it.id
+            if a > 0.01 then
+                draw.RoundedBox(UI.R("sm"), 0, 0, w, h, UI.Alpha(C.raised, 200 * a))
+            end
             surface.SetDrawColor(COL_ACCENT.r, COL_ACCENT.g, COL_ACCENT.b, 255 * a)
-            surface.DrawRect(0, 0, U(4), h)
+            surface.DrawRect(0, U(8), U(3), h - U(16))
 
-            draw.SimpleText(it.label, F(32), U(22) + U(14) * a, h / 2,
-                Color(255, 255, 255, 185 + 70 * a), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+            local col = it.danger and C.danger or (selected and COL_ACCENT or C.text)
+            draw.SimpleText(it.label, D(30), U(22) + U(10) * a, h / 2,
+                UI.Alpha(col, 170 + 85 * a), TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
             return true
         end
 

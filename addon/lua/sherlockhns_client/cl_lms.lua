@@ -20,12 +20,10 @@ local fadeGoal  = 0
 -- ============================================================
 -- Painel "TOCANDO AGORA"
 -- ============================================================
-surface.CreateFont("SherlockHNS_LMS_Tag",
-    { font = "Trebuchet MS", size = 11, weight = 800, antialias = true, extended = true })
-surface.CreateFont("SherlockHNS_LMS_Title",
-    { font = "Trebuchet MS", size = 16, weight = 900, antialias = true, extended = true })
-surface.CreateFont("SherlockHNS_LMS_Sub",
-    { font = "Trebuchet MS", size = 13, weight = 600, antialias = true, extended = true })
+-- Fontes e cores do design system (cl_ui.lua); o card usa a cor do LMS.
+local UI = SherlockHNS.UI
+local C = UI.Colors
+local FONT_TAG, FONT_TITLE, FONT_SUB = UI.FontPixels(12, 800), UI.FontPixels(16, 700), UI.FontPixels(13, 500)
 
 local panel
 local PANEL_W, PANEL_H = 300, 80
@@ -87,12 +85,7 @@ local function BuildPanel()
     panel:SetMouseInputEnabled(false)
 
     function panel:Paint(w, h)
-        draw.RoundedBox(10, 2, 3, w, h, Color(0, 0, 0, 90))
-        draw.RoundedBox(10, 0, 0, w, h, Color(14, 12, 12, 225))
-        surface.SetDrawColor(255, 195, 90, 60)
-        surface.DrawOutlinedRect(0, 0, w, h, 1)
-        surface.SetDrawColor(255, 195, 90, 200)
-        surface.DrawRect(0, 0, 3, h)
+        UI.DrawHUDBox(0, 0, w, h, C.lms)
     end
 
     -- some atrás do menu (F2 / tela inicial)
@@ -107,14 +100,14 @@ local function BuildPanel()
     holder:SetSize(THUMB, THUMB)
     holder:SetMouseInputEnabled(false)
     function holder:Paint(w, h)
-        draw.RoundedBox(6, 0, 0, w, h, Color(30, 30, 30, 255))
+        draw.RoundedBox(UI.R("sm"), 0, 0, w, h, C.surface)
 
         if DrawURLImage(self.URLImage, 0, 0, w, h) then
             self.HasThumb = true
         end
 
         if not self.HasThumb then
-            draw.SimpleText("♪", "SherlockHNS_LMS_Title", w / 2, h / 2, Color(255, 195, 90, 220),
+            draw.SimpleText("♪", FONT_TITLE, w / 2, h / 2, C.lms,
                 TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
         end
     end
@@ -125,25 +118,25 @@ local function BuildPanel()
     local infoW = PANEL_W - infoX - 14
 
     local tag = SherlockHNS.UI.Create("DLabel", panel)
-    tag:SetFont("SherlockHNS_LMS_Tag")
-    tag:SetTextColor(Color(255, 195, 90))
+    tag:SetFont(FONT_TAG)
+    tag:SetTextColor(C.lms)
     tag:SetText("TOCANDO AGORA")
-    tag:SetPos(infoX, 4)
+    tag:SetPos(infoX, 10)
     tag:SetSize(infoW, 14)
     tag:SetMouseInputEnabled(false)
 
     local name = SherlockHNS.UI.Create("DLabel", panel)
-    name:SetFont("SherlockHNS_LMS_Title")
-    name:SetTextColor(Color(235, 235, 235))
-    name:SetPos(infoX, 20)
+    name:SetFont(FONT_TITLE)
+    name:SetTextColor(C.text)
+    name:SetPos(infoX, 26)
     name:SetSize(infoW, 22)
     name:SetMouseInputEnabled(false)
     panel.Name = name
 
     local sub = SherlockHNS.UI.Create("DLabel", panel)
-    sub:SetFont("SherlockHNS_LMS_Sub")
-    sub:SetTextColor(Color(180, 180, 190))
-    sub:SetPos(infoX, 42)
+    sub:SetFont(FONT_SUB)
+    sub:SetTextColor(C.muted)
+    sub:SetPos(infoX, 48)
     sub:SetSize(infoW, 18)
     sub:SetMouseInputEnabled(false)
     panel.Sub = sub
@@ -414,6 +407,12 @@ hook.Add("HUDPaint", "SherlockHNS_LMSDistance", function()
     x = math.Clamp(x, margin, ScrW() - margin)
     y = math.Clamp(y, margin, ScrH() - margin)
 
-    draw.SimpleTextOutlined(("%d m"):format(math.Round(meters)), SH.UI.Font(18, 700), x, y,
-        Color(255, 220, 90), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+    -- marcador igual às caixas da HUD
+    local text = ("%d m"):format(math.Round(meters))
+    local font = SH.UI.Font(16, 800)
+    surface.SetFont(font)
+    local tw, th = surface.GetTextSize(text)
+    local bw, bh = tw + SH.UI.S("md") * 2, th + SH.UI.Unit(8)
+    SH.UI.DrawHUDBox(x - bw / 2, y - bh / 2, bw, bh, SH.UI.Colors.lms)
+    draw.SimpleText(text, font, x, y, SH.UI.Colors.lms, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 end)

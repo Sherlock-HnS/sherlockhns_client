@@ -1,7 +1,7 @@
 -- Aba "Mutações" do painel admin (cliente)
 -- Usada por cl_admin.lua: Add("Mutações", SherlockHNS.BuildMutationsTab(sheet), "icon16/lightning.png")
 
-local COL_WARN = Color(200, 90, 0)
+local COL_WARN = SherlockHNS.UI.Colors.warning
 
 local function SendConfig(key, value)
     net.Start("sherlockhns_admin_config")
@@ -57,7 +57,7 @@ function SherlockHNS.BuildMutationsTab(sheet)
     local status = SherlockHNS.UI.Create("DLabel", pnl)
     status:Dock(TOP)
     status:SetTall(24)
-    status:SetFont("DermaDefaultBold")
+    status:SetFont(SherlockHNS.UI.Font(16, 700))
     status:SetDark(true)
     function status:Think()
         local names, queued = {}, {}

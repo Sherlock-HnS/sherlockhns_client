@@ -1,6 +1,5 @@
 -- Scoreboard (cliente): TAB. Tags só para o top 10 do ranking, ping e controle de voz.
 -- Servidor: o rank vem de NetworkedVar "hns_rank" (veja o patch em sv_stats.lua).
--- Visual provisório: o update de interfaces refaz as cores/fontes.
 
 local SH         = SherlockHNS
 local T          = SH.Tags
@@ -10,12 +9,12 @@ local SB         = SH.Scoreboard
 
 SB.TopN          = 10
 
-local COL_ACCENT = Color(180, 136, 0)
-local COL_DIM    = Color(190, 190, 190)
-local COL_PANEL  = Color(15, 15, 20, 240)
-local COL_ROW    = Color(255, 255, 255, 10)
-local COL_KILLER = Color(255, 90, 90)
-local COL_RUNNER = Color(120, 200, 255)
+local UI         = SH.UI
+local C          = UI.Colors
+local COL_ACCENT = C.accent
+local COL_DIM    = C.muted
+local COL_KILLER = C.killer
+local COL_RUNNER = C.runner
 
 local MAT_ON     = Material("icon16/sound.png")
 local MAT_MUTE   = Material("icon16/sound_mute.png")
@@ -91,11 +90,7 @@ end
 
 local GROUP_TITLE = { "Killers", "Runners", "Espectadores / Menu" }
 
-local function PingColor(p)
-    if p < 60 then return Color(90, 220, 120) end
-    if p < 120 then return Color(230, 200, 70) end
-    return Color(230, 80, 80)
-end
+local PingColor = UI.PingColor
 
 -- ============================================================
 -- Linha de jogador
@@ -107,9 +102,10 @@ local function MakeSlider(row, ply)
     function s:Paint(w, h)
         local v = SB.IsMuted(ply) and 0 or SB.GetVolume(ply)
         local ty = h / 2
-        draw.RoundedBox(2, 0, ty - U(2), w, U(4), Color(255, 255, 255, 40))
-        draw.RoundedBox(2, 0, ty - U(2), w * v, U(4), COL_ACCENT)
-        draw.RoundedBox(U(6), w * v - U(5), ty - U(6), U(10), U(12), color_white)
+        UI.DrawProgress(0, ty - U(2), w, U(4), v, SB.IsMuted(ply) and C.subtle or COL_ACCENT)
+        local k = U(12)
+        draw.RoundedBox(k / 2, math.Clamp(w * v - k / 2, 0, w - k), ty - k / 2, k, k,
+            (self:IsHovered() or self.drag) and C.accentHi or C.text)
     end
 
     local function FromCursor(self)
@@ -161,6 +157,7 @@ local function MakeRow(parent, ply)
         mute:SetTooltip("Mutar / desmutar")
         function mute:Paint(w, h)
             local m = SB.IsMuted(ply)
+            if self:IsHovered() then draw.RoundedBox(UI.R("sm"), 0, U(5), w, h - U(10), C.raised) end
             surface.SetDrawColor(255, 255, 255, m and 120 or 255)
             surface.SetMaterial(m and MAT_MUTE or MAT_ON)
             surface.DrawTexturedRect((w - 16) / 2, (h - 16) / 2, 16, 16)
@@ -186,17 +183,22 @@ local function MakeRow(parent, ply)
 
     function row:Paint(w, h)
         if not IsValid(ply) then return end
-        draw.RoundedBox(6, 0, 0, w, h, isMe and Color(180, 136, 0, 60) or COL_ROW)
+        UI.DrawRow(0, 0, w, h, isMe and "highlight" or (self:IsHovered() and "hover"), 2)
 
         local x, cy = U(50), h / 2
+        -- equipe: filete colorido à esquerda do avatar
+        local g = GroupOf(ply)
+        local tc = g == 1 and COL_KILLER or (g == 2 and COL_RUNNER or C.subtle)
+        if not isMe then
+            surface.SetDrawColor(tc.r, tc.g, tc.b, ply:Alive() and 255 or 90)
+            surface.DrawRect(0, U(8), math.max(2, U(3)), h - U(16))
+        end
 
         -- top 10: posição + tags
         local rank = ply:GetNWInt("hns_rank", 0)
         if rank >= 1 and rank <= SB.TopN then
-            local txt = "#" .. rank
-            draw.SimpleText(txt, F(15), x, cy, COL_ACCENT, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-            surface.SetFont(F(15))
-            x = x + surface.GetTextSize(txt) + U(8)
+            x = x + UI.DrawBadge("#" .. rank, x, cy, UI.RankColor(rank) == C.text and COL_ACCENT or UI.RankColor(rank))
+                + U(8)
 
             for i, tag in ipairs(row.tags) do
                 local label = SherlockHNS.UI.Fit("[" .. tag.text .. "]", F(16), math.max(0, w - U(310) - x))
@@ -207,7 +209,7 @@ local function MakeRow(parent, ply)
             end
         end
 
-        local col = color_white
+        local col = C.text
         if not ply:Alive() then
             col = COL_DIM
         elseif ply:Team() == TEAM_KILLERS then
@@ -215,15 +217,15 @@ local function MakeRow(parent, ply)
         end
         local nameRight = voice and (w - U(280)) or (w - U(85))
         local playerLabel = ply:Nick() .. ((ply:Team() ~= TEAM_SPECTATOR and not ply:Alive()) and " (morto)" or "")
-        local displayedName = SherlockHNS.UI.Fit(playerLabel, F(18), nameRight - x)
-        draw.SimpleText(displayedName, F(18), x, cy, col, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+        local displayedName = UI.Fit(playerLabel, F(17, 600), nameRight - x)
+        draw.SimpleText(displayedName, F(17, 600), x, cy, col, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 
         -- ping
         if ply:IsBot() then
-            draw.SimpleText("BOT", F(16), w - U(16), cy, COL_DIM, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+            UI.DrawBadge("BOT", w - U(16), cy, C.subtle, true)
         else
             local p = ply:Ping()
-            draw.SimpleText(p .. " ms", F(16), w - U(16), cy, PingColor(p), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
+            draw.SimpleText(p .. " ms", F(14, 700), w - U(16), cy, PingColor(p), TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
         end
     end
 
@@ -270,13 +272,20 @@ local function Rebuild(scroll)
                 return a:Nick():lower() < b:Nick():lower()
             end)
 
-            local head = SherlockHNS.UI.Create("DLabel", scroll)
+            local head = SherlockHNS.UI.Create("DPanel", scroll)
             head:Dock(TOP)
-            head:DockMargin(U(4), U(10), 0, U(6))
+            head:DockMargin(0, gi == 1 and 0 or U(14), U(8), U(6))
             head:SetTall(U(22))
-            head:SetFont(F(16))
-            head:SetTextColor(gi == 1 and COL_KILLER or (gi == 2 and COL_RUNNER or COL_DIM))
-            head:SetText(GROUP_TITLE[gi] .. "  -  " .. #list)
+            local color = gi == 1 and COL_KILLER or (gi == 2 and COL_RUNNER or COL_DIM)
+            local title = string.upper(GROUP_TITLE[gi])
+            function head:Paint(w, h)
+                UI.DrawLabel(title, 0, h / 2, color, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+                surface.SetFont(UI.Font(UI.Type.caption, 700))
+                local tw = surface.GetTextSize(title)
+                UI.DrawBadge(tostring(#list), tw + U(8), h / 2, color)
+                surface.SetDrawColor(C.border)
+                surface.DrawRect(0, h - 1, w, 1)
+            end
 
             for _, p in ipairs(list) do MakeRow(scroll, p) end
         end
@@ -291,17 +300,13 @@ local function Open()
     SherlockHNS.UI.Window(board, w, h, 70)
     board:Center()
     board:SetKeyboardInputEnabled(false)
-    board:DockPadding(U(24), U(96), U(16), U(20))
+    board:DockPadding(U(24), U(112), U(16), U(20))
 
     function board:Paint(pw, ph)
-        draw.RoundedBox(U(12), 0, 0, pw, ph, COL_PANEL)
-        draw.SimpleText(GetHostName(), F(30), U(24), U(20), color_white)
-        surface.SetDrawColor(COL_ACCENT)
-        surface.DrawRect(U(24), U(62), U(60), U(3))
-        draw.SimpleText(game.GetMap() .. "  -  " .. player.GetCount() .. "/" .. game.MaxPlayers(),
-            F(16), pw - U(24), U(30), COL_DIM, TEXT_ALIGN_RIGHT)
-        draw.SimpleText("Voz: clique no alto-falante para mutar, arraste a barra para o volume",
-            F(14, 500), U(24), U(72), COL_DIM)
+        UI.DrawPanel(0, 0, pw, ph)
+        UI.DrawTitle(U(24), U(22), pw - U(48), GetHostName(),
+            "Voz: clique no alto-falante para mutar, arraste a barra para o volume",
+            game.GetMap() .. "  ·  " .. player.GetCount() .. "/" .. game.MaxPlayers())
     end
 
     local scroll = SherlockHNS.UI.Create("DScrollPanel", board)

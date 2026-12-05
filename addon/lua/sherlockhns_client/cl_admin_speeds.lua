@@ -123,7 +123,7 @@ function SherlockHNS.BuildSpeedsTab(parent)
     title:Dock(TOP)
     title:SetTall(22)
     title:SetText("Selecione uma ou mais pills")
-    title:SetFont("DermaDefaultBold")
+    title:SetFont(SherlockHNS.UI.Font(16, 700))
 
     local fieldsScroll = SherlockHNS.UI.Form(right)
     fieldsScroll:Dock(FILL)

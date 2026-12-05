@@ -6,8 +6,10 @@
 local SH         = SherlockHNS
 local M          = SH.Mutation
 
-local COL_ACCENT = Color(180, 136, 0)
-local COL_DIM    = Color(190, 190, 190)
+local UI         = SherlockHNS.UI
+local C          = UI.Colors
+local COL_ACCENT = C.accent
+local COL_DIM    = C.muted
 
 local function U(v) return SherlockHNS.UI.Unit(v) end
 
@@ -58,10 +60,13 @@ local function DrawBanner(def, now, slot)
     local x, y = ScrW() / 2, SherlockHNS.UI.HUDY("mutation") + slot * U(140)
 
     if y + U(125) > ScrH() - U(250) then return false end
-    draw.SimpleText("MUTAÇÃO", F(18), x, y, ColorAlpha(COL_ACCENT, 255 * a), TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
-    draw.SimpleText(SherlockHNS.UI.Fit(def.name, F(64), ScrW() - 32), F(64), x, y + U(22),
-        ColorAlpha(color_white, 255 * a), TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
-    draw.SimpleText(SherlockHNS.UI.Fit(def.desc, F(20, 500), ScrW() - 32), F(20, 500), x, y + U(98),
+    UI.ShadowText("MUTAÇÃO", F(16, 800), x, y, ColorAlpha(COL_ACCENT, 255 * a), TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+    local title = UI.Display(64)
+    UI.ShadowText(UI.Fit(def.name, title, ScrW() - 32), title, x, y + U(22),
+        ColorAlpha(C.text, 255 * a), TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+    surface.SetDrawColor(COL_ACCENT.r, COL_ACCENT.g, COL_ACCENT.b, 255 * a)
+    surface.DrawRect(x - U(24), y + U(92), U(48), math.max(2, U(3)))
+    UI.ShadowText(UI.Fit(def.desc, F(18, 500), ScrW() - 32), F(18, 500), x, y + U(102),
         ColorAlpha(COL_DIM, 255 * a), TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
     return true
 end
@@ -75,20 +80,17 @@ local function DrawBhop(lp)
     shownSpeed = Lerp(math.min(1, FrameTime() * 12), shownSpeed, lp:GetVelocity():Length2D() * lag)
 
     local frac = math.Clamp(shownSpeed / max, 0, 1)
-    local col = HSVToColor(120 * (1 - frac), 0.75, 1) -- verde -> vermelho
+    -- verde -> dourado -> vermelho, com as cores do tema
+    local col = frac < 0.5 and C.success or (frac < 0.85 and C.accent or C.danger)
     local x, y = ScrW() / 2, ScrH() - U(250)
 
-    draw.SimpleTextOutlined(tostring(math.Round(shownSpeed)), F(52), x, y, col,
-        TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
-    draw.SimpleTextOutlined("u/s", F(16), x, y + U(34), COL_DIM,
-        TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+    UI.ShadowText(tostring(math.Round(shownSpeed)), UI.Display(52), x, y, col,
+        TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+    UI.ShadowText("u/s", F(14), x, y + U(34), COL_DIM,
+        TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
 
-    local bw, bh = U(320), U(8)
-    local bx, by = x - bw / 2, y + U(54)
-    surface.SetDrawColor(0, 0, 0, 180)
-    surface.DrawRect(bx - 2, by - 2, bw + 4, bh + 4)
-    surface.SetDrawColor(col)
-    surface.DrawRect(bx, by, bw * frac, bh)
+    local bw, bh = U(320), U(6)
+    UI.DrawProgress(x - bw / 2, y + U(54), bw, bh, frac, col)
 end
 
 local function DrawRotation(now)
@@ -100,17 +102,8 @@ local function DrawRotation(now)
     local left = math.max(0, at - now)
     local total = math.max(1, M.Cfg("RotationInterval", 60))
     local warn = left <= 3
-    local col = warn and Color(255, 70, 70, 170 + 85 * math.sin(now * 14)) or color_white
-
-    local x, y = ScrW() / 2, SherlockHNS.UI.HUDY("status")
-    draw.SimpleTextOutlined(("Troca de killer em %.1fs"):format(left), F(22), x, y, col,
-        TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, 1, color_black)
-
-    local bw, bh = U(260), U(5)
-    surface.SetDrawColor(0, 0, 0, 180)
-    surface.DrawRect(x - bw / 2 - 2, y + U(30) - 2, bw + 4, bh + 4)
-    surface.SetDrawColor(warn and 255 or COL_ACCENT.r, warn and 70 or COL_ACCENT.g, warn and 70 or COL_ACCENT.b, 255)
-    surface.DrawRect(x - bw / 2, y + U(30), bw * math.Clamp(left / total, 0, 1), bh)
+    UI.DrawStatus(ScrW() / 2, UI.HUDY("status"), "TROCA DE KILLER", ("%.1fs"):format(left),
+        math.Clamp(left / total, 0, 1), warn and C.danger or COL_ACCENT)
 end
 
 -- 2x Speed: rastros de vento nas bordas da tela, mais fortes quanto mais rápido
@@ -147,7 +140,7 @@ local function DrawSpeedLines(lp)
     end
 end
 
-local COL_CHIP_BG = Color(15, 15, 20)
+local COL_CHIP_BG = C.hud
 
 -- Chip fixo no canto: uma linha por mutação ativa
 local function DrawChip(def, index, now)
@@ -156,7 +149,7 @@ local function DrawChip(def, index, now)
 
     local h, gap, pad = U(34), U(8), U(12)
     local dot = U(8)
-    local tagFont, nameFont = F(12), F(18)
+    local tagFont, nameFont = F(UI.Type.caption, 800), F(UI.Type.body, 700)
 
     local name = chipNames[def]
     if not name then
@@ -176,7 +169,7 @@ local function DrawChip(def, index, now)
     local cy = y + h / 2
 
     -- fundo + borda + barra de destaque
-    draw.RoundedBox(U(8), x, y, w, h, ColorAlpha(COL_CHIP_BG, 215 * e))
+    draw.RoundedBox(UI.R("md"), x, y, w, h, ColorAlpha(COL_CHIP_BG, COL_CHIP_BG.a * e))
     surface.SetDrawColor(COL_ACCENT.r, COL_ACCENT.g, COL_ACCENT.b, 70 * e)
     surface.DrawOutlinedRect(x, y, w, h, 1)
     surface.SetDrawColor(COL_ACCENT.r, COL_ACCENT.g, COL_ACCENT.b, 255 * e)
@@ -195,7 +188,7 @@ local function DrawChip(def, index, now)
     surface.SetDrawColor(255, 255, 255, 40 * e)
     surface.DrawRect(tx + tagW + U(6), y + U(8), 1, h - U(16))
 
-    draw.SimpleText(name, nameFont, tx + tagW + U(12), cy, ColorAlpha(color_white, 255 * e),
+    draw.SimpleText(name, nameFont, tx + tagW + U(12), cy, ColorAlpha(C.text, 255 * e),
         TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
 end
 
@@ -247,7 +240,7 @@ hook.Add("HUDPaint", "SherlockHNS_Mutation_HUD", function()
 
     local flash = 1 - (now - infectFlash) / 1.2
     if flash > 0 then
-        surface.SetDrawColor(60, 255, 100, 110 * flash)
+        surface.SetDrawColor(C.success.r, C.success.g, C.success.b, 110 * flash)
         surface.DrawRect(0, 0, ScrW(), ScrH())
     end
 

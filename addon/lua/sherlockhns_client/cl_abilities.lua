@@ -14,20 +14,22 @@ local cvAliveCount  = CreateClientConVar("hns_alive_counter", "1", true, false, 
 HUD.HidePillHUD     = true
 HUD.Hidden          = false -- outros módulos podem esconder a HUD inteira
 
--- ===== Tema (edite aqui para mudar o visual) =====
+-- ===== Tema =====
+-- Cores vêm do design system (cl_ui.lua); só medidas são específicas da HUD.
+local C             = SherlockHNS.UI.Colors
 HUD.Theme           = {
     font       = "Tahoma",
     slotSize   = 64, -- px a 1080p
     gap        = 10,
     bottom     = 56, -- distância da borda inferior
-    radius     = 8,
-    border     = Color(255, 255, 255, 40),
-    bg         = Color(15, 15, 20, 210),
+    radius     = SherlockHNS.UI.Radius.md,
+    border     = C.border,
+    bg         = C.hud,
     cooldown   = Color(0, 0, 0, 175),
-    text       = Color(255, 255, 255),
-    textDim    = Color(190, 190, 190),
-    deny       = Color(255, 70, 70),
-    ready      = Color(255, 255, 255),
+    text       = C.text,
+    textDim    = C.muted,
+    deny       = C.danger,
+    ready      = C.accent,
     iconInset  = 8,
     keyFont    = 15,
     cdFont     = 24,
@@ -76,7 +78,6 @@ local function GetSorted()
 end
 
 -- ===== Elemento: contador de jogadores vivos =====
-local aliveBackground = Color(12, 12, 16, 95)
 HUD.AddElement("alive_count", 5, function()
     if not cvAliveCount:GetBool() then return end
 
@@ -100,11 +101,11 @@ HUD.AddElement("alive_count", 5, function()
     local margin = SherlockHNS.UI.Unit(10)
     local x, y = ScrW() - margin - w, margin
 
-    draw.RoundedBox(math.floor(h / 2), x, y, w, h, aliveBackground)
-    draw.SimpleTextOutlined("VIVOS", labelFont, x + pad, y + h / 2,
-        HUD.Theme.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, 1, color_black)
-    draw.SimpleTextOutlined(count, countFont, x + w - pad, y + h / 2,
-        SherlockHNS.UI.Colors.accent, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER, 1, color_black)
+    SherlockHNS.UI.DrawHUDBox(x, y, w, h, C.runner)
+    draw.SimpleText("VIVOS", labelFont, x + pad, y + h / 2,
+        C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+    draw.SimpleText(count, countFont, x + w - pad, y + h / 2,
+        C.text, TEXT_ALIGN_RIGHT, TEXT_ALIGN_CENTER)
 end)
 
 -- ===== Estado das habilidades (espelho do servidor) =====

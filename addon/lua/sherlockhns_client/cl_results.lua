@@ -1,8 +1,10 @@
 -- Server snapshots keep the result independent of respawns and spectator changes.
 local SH, UI = SherlockHNS, SherlockHNS.UI
-local WHITE, MUTED = Color(236, 242, 241), Color(146, 161, 159)
-local GREEN, RED = Color(80, 231, 197), Color(255, 83, 76)
-local BLACK = Color(5, 9, 10, 250)
+local C = UI.Colors
+-- Cores de equipe iguais ao scoreboard: runners em azul, killers em vermelho.
+local WHITE, MUTED = C.text, C.muted
+local GREEN, RED = C.runner, C.killer
+local BLACK = C.overlay
 local gradient = Material("vgui/gradient-d")
 local materials = {}
 local data, frame, shown
@@ -75,9 +77,7 @@ local function Open(result)
     local close = vgui.Create("DButton", root)
     close:SetText("FECHAR")
     close.DoClick = Close
-    close.Paint = function(self, w, h)
-        draw.RoundedBox(4, 0, 0, w, h, self:IsHovered() and Color(55, 65, 65) or Color(24, 31, 32))
-    end
+    close:SetSkin("SherlockHNS") -- botão padrão do tema
     close:SetTextColor(WHITE)
 
     root.Paint = function(self, w, h)
@@ -111,15 +111,12 @@ local function Open(result)
 
     hero.Paint = PaintHero
     board.Paint = function(_, w, h)
-        draw.RoundedBox(U(8), 0, 0, w, h, Color(20, 28, 29, 230))
-        surface.SetDrawColor(accent.r, accent.g, accent.b, 60)
-        surface.DrawOutlinedRect(0, 0, w, h, 1)
+        UI.DrawPanel(0, 0, w, h)
         surface.SetDrawColor(accent)
-        surface.DrawRect(0, 0, U(28), U(2))
-        surface.DrawRect(0, 0, U(2), U(28))
+        surface.DrawRect(UI.R("lg"), 0, w - UI.R("lg") * 2, U(2))
         Text(survivorWin and "QUEM FICOU VIVO" or "KILLERS DA RODADA", fonts.small, U(28), U(32), accent)
         Text(survivorWin and "RELATÓRIO DE SOBREVIVÊNCIA" or "RELATÓRIO DA CAÇADA", fonts.heading, U(28), U(68), WHITE, w - U(56))
-        surface.SetDrawColor(255, 255, 255, 12)
+        surface.SetDrawColor(C.border)
         surface.DrawRect(0, U(102), w, 1)
     end
 
@@ -131,7 +128,7 @@ local function Open(result)
         local mat = not survivorWin and Icon(row.pill) or nil
         if avatar and mat then avatar:SetVisible(false) end
         card.Paint = function(_, w, h)
-            draw.RoundedBox(U(6), 0, 0, w, h, Color(255, 255, 255, 3))
+            UI.DrawBox(0, 0, w, h, C.surface, C.border, UI.R("md"))
             if survivorWin then
                 Text(string.format("%02d", index), fonts.small, U(14), h/2, MUTED)
                 local badgeW = U(120)
@@ -144,7 +141,7 @@ local function Open(result)
                     surface.SetMaterial(mat)
                     surface.DrawTexturedRect(U(12), U(12), imageSize, imageSize)
                 else
-                    draw.RoundedBox(U(6), U(12), U(12), imageSize, imageSize, Color(32,38,40))
+                    draw.RoundedBox(UI.R("md"), U(12), U(12), imageSize, imageSize, C.raised)
                 end
                 surface.SetMaterial(gradient)
                 surface.SetDrawColor(0,0,0,245)
@@ -172,15 +169,18 @@ local function Open(result)
 
     local function Layout(w, h)
         scale = math.Clamp(math.min(w/1920, h/1080), .55, 1.5)
-        local function F(size, weight) return UI.FontPixels(U(size), weight or 500, "Trebuchet MS") end
-        fonts = {small=F(14), kicker=F(19,700), title=F(96,700), win=F(104,900),
-            body=F(20), heading=F(26,700), name=F(23,700), stat=F(40,700)}
+        -- Títulos e números na fonte de títulos do tema; textos de apoio em Tahoma.
+        local display = UI.DisplayFamily()
+        local function F(size, weight) return UI.FontPixels(U(size), weight or 500, "Tahoma") end
+        local function D(size, weight) return UI.FontPixels(U(size), weight or 500, display) end
+        fonts = {small=F(14,700), kicker=D(19), title=D(96), win=D(104),
+            body=F(20), heading=D(26), name=F(23,700), stat=D(40)}
         local margin, top = U(64), U(120)
         local compact = w < 1100 or w/h < 1.4
         if compact then
             hero:SetPos(margin, top)
             hero:SetSize(w-margin*2, U(235))
-            fonts.title, fonts.win = F(55,700), F(60,900)
+            fonts.title, fonts.win = D(55), D(60)
             -- Use the same art with a short hero region on narrow displays.
             hero.Paint = function(_, hw, hh)
                 Text(side, fonts.title, 0, U(35), WHITE, hw)
@@ -201,7 +201,7 @@ local function Open(result)
         -- Fit the entire victory word instead of truncating it with an ellipsis.
         surface.SetFont(fonts.title)
         local titleW = surface.GetTextSize(side)
-        if titleW > hero:GetWide() then fonts.title = UI.FontPixels(math.max(12, math.floor(U(compact and 55 or 96)*hero:GetWide()/titleW)),700,"Trebuchet MS") end
+        if titleW > hero:GetWide() then fonts.title = UI.FontPixels(math.max(12, math.floor(U(compact and 55 or 96)*hero:GetWide()/titleW)),500,display) end
         list:SetPos(U(18), U(118))
         list:SetSize(board:GetWide()-U(36), board:GetTall()-U(136))
         close:SetFont(fonts.small)
