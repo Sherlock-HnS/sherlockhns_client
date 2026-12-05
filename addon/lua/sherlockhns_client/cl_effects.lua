@@ -29,7 +29,9 @@ end
 local function BodyVelocity(ply)
     local ent = PillEnt(ply)
     if ent and ent:GetClass() == "pill_ent_phys" then return ent:GetVelocity() end
-    return ply:GetVelocity()
+    -- Mutação 2x Speed: o SetLaggedMovementValue acelera o movimento sem mudar o
+    -- GetVelocity, então a velocidade real é a do player vezes esse fator.
+    return ply:GetVelocity() * ply:GetLaggedMovementValue()
 end
 
 local function BodyPos(ply)
@@ -58,6 +60,11 @@ local function SpeedRange()
     local M    = SH.Mutation
     if M and M.Is and M.Is("bhop") then
         top = math.max(top, M.Cfg("BhopMaxSpeed", 1100))
+    end
+    -- 2x Speed: a referência sobe junto, senão o FOV satura com qualquer passo
+    if M and M.SpeedFactor then
+        local f = M.SpeedFactor(LocalPlayer())
+        walk, top = walk * f, top * f
     end
     return walk, math.max(top, walk + 1)
 end

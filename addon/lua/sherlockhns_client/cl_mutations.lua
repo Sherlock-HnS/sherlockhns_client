@@ -1,5 +1,5 @@
 -- Mutações (cliente): banners de anúncio, filtro do Breu, indicador de velocidade
--- do Bhop, contagem da Killer Rotation e HUD da Infecção.
+-- do Bhop, contagem da Killer Rotation, HUD da Infecção e rastros do 2x Speed.
 -- Podem existir várias mutações ativas ao mesmo tempo.
 -- Definições: gamemode/sh_mutations.lua
 
@@ -70,8 +70,10 @@ end
 local function DrawBhop(lp)
     if lp:GetMoveType() ~= MOVETYPE_WALK then return end
 
-    local max = math.max(1, M.Cfg("BhopMaxSpeed", 1100))
-    shownSpeed = Lerp(math.min(1, FrameTime() * 12), shownSpeed, lp:GetVelocity():Length2D())
+    -- com o 2x Speed a velocidade real (e o teto) é multiplicada pelo lagged movement
+    local lag = lp:GetLaggedMovementValue()
+    local max = math.max(1, M.Cfg("BhopMaxSpeed", 1100) * lag)
+    shownSpeed = Lerp(math.min(1, FrameTime() * 12), shownSpeed, lp:GetVelocity():Length2D() * lag)
 
     local frac = math.Clamp(shownSpeed / max, 0, 1)
     local col = HSVToColor(120 * (1 - frac), 0.75, 1) -- verde -> vermelho
@@ -123,6 +125,40 @@ local function DrawInfection(now)
 
     draw.SimpleTextOutlined("Runners restantes: " .. alive_count, F(22), ScrW() / 2, SherlockHNS.UI.HUDY("status") + U(38),
         Color(120, 255, 140), TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, 1, color_black)
+end
+
+-- 2x Speed: rastros de vento nas bordas da tela, mais fortes quanto mais rápido
+local speedLines = {}
+local speedAlpha = 0
+
+local function DrawSpeedLines(lp)
+    local ent = pk_pills and pk_pills.getMappedEnt and pk_pills.getMappedEnt(lp)
+    local vel = (IsValid(ent) and ent:GetClass() == "pill_ent_phys") and ent:GetVelocity()
+        or lp:GetVelocity() * lp:GetLaggedMovementValue()
+    local run = math.max(1, GetGlobalInt("sherlockhns_cfg_SnBaseRun", 400))
+    local target = math.Clamp((vel:Length2D() - run * 0.5) / (run * 1.5), 0, 1)
+    speedAlpha = Lerp(math.min(1, FrameTime() * 6), speedAlpha, target)
+    if speedAlpha < 0.02 then return end
+
+    local w, h = ScrW(), ScrH()
+    local cx, cy = w / 2, h / 2
+    local now = RealTime()
+
+    if #speedLines == 0 then
+        for i = 1, 28 do
+            speedLines[i] = { ang = math.Rand(0, math.pi * 2), off = math.Rand(0, 1), spd = math.Rand(1.2, 2.2) }
+        end
+    end
+
+    local rMax = math.sqrt(cx * cx + cy * cy)
+    for _, l in ipairs(speedLines) do
+        local p = (l.off + now * l.spd) % 1
+        local r1 = rMax * (0.55 + 0.45 * p)
+        local r2 = r1 + rMax * 0.12
+        local dx, dy = math.cos(l.ang), math.sin(l.ang)
+        surface.SetDrawColor(255, 255, 255, 70 * speedAlpha * (1 - p * 0.6))
+        surface.DrawLine(cx + dx * r1, cy + dy * r1, cx + dx * r2, cy + dy * r2)
+    end
 end
 
 local COL_CHIP_BG = Color(15, 15, 20)
@@ -234,4 +270,5 @@ hook.Add("HUDPaint", "SherlockHNS_Mutation_HUD", function()
     if isActive.bhop then DrawBhop(lp) end
     if isActive.rotation then DrawRotation(now) end
     if isActive.infection then DrawInfection(now) end
+    if isActive.speed2x then DrawSpeedLines(lp) end
 end)

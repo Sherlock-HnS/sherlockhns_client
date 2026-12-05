@@ -541,7 +541,7 @@ local function BuildNav()
                     id = "Mutações",
                     label = "Mutações",
                     icon = "icon16/lightning.png",
-                    keys = "breu bhop infecção juggernaut rotation",
+                    keys = "breu bhop infecção juggernaut rotation 2x speed velocidade",
                     build = function(p) return S.BuildMutationsTab(p) end
                 },
                 {
