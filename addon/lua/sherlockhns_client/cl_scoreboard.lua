@@ -102,9 +102,12 @@ local function MakeSlider(row, ply)
     function s:Paint(w, h)
         local v = SB.IsMuted(ply) and 0 or SB.GetVolume(ply)
         local ty = h / 2
-        UI.DrawProgress(0, ty - U(2), w, U(4), v, SB.IsMuted(ply) and C.subtle or COL_ACCENT)
+        -- mesma trilha dos sliders do skin: linha de referência visível + contorno na bolinha
+        UI.DrawProgress(0, ty - U(2), w, U(4), v, SB.IsMuted(ply) and C.subtle or COL_ACCENT, C.border)
         local k = U(12)
-        draw.RoundedBox(k / 2, math.Clamp(w * v - k / 2, 0, w - k), ty - k / 2, k, k,
+        local kx = math.Clamp(w * v - k / 2, 0, w - k)
+        draw.RoundedBox(k / 2, kx, ty - k / 2, k, k, C.background)
+        draw.RoundedBox(k / 2 - 2, kx + 2, ty - k / 2 + 2, k - 4, k - 4,
             (self:IsHovered() or self.drag) and C.accentHi or C.text)
     end
 
