@@ -61,7 +61,8 @@ end)
 -- ===== Auditoria (Kill API / Abilities API) =====
 local audit   = {} -- [pill] = { k, a }
 local ST_TEXT = { [0] = "-", "OK", "Não", "Parcial" }
-local AC      = SherlockHNS.UI.Colors
+local UI      = SherlockHNS.UI
+local AC      = UI.Colors
 local ST_COL  = { [0] = AC.subtle, AC.success, AC.danger, AC.warning }
 
 net.Receive("sherlockhns_pillaudit_sync", function()
@@ -505,7 +506,6 @@ local function BuildSpawnsTab(sheet)
     return pnl
 end
 
-local UI = SherlockHNS.UI
 
 local frame
 local activeId
@@ -893,15 +893,22 @@ local function OpenPanel()
     content:Dock(FILL)
     content.Paint = nil
 
+    -- a fonte escala com a resolução: a altura vem dela, com folga para o filete
+    -- dourado ficar abaixo do texto (antes a altura fixa cortava o título)
+    local titleFont = UI.Display(UI.Type.title)
+    surface.SetFont(titleFont)
+    local _, titleH = surface.GetTextSize("Ág")
+    local ruleH = math.max(2, UI.Unit(3))
+
     local title = UI.Create("DLabel", content)
     title:Dock(TOP)
-    title:SetTall(34)
-    title:DockMargin(4, 0, 0, 8)
-    title:SetFont(UI.Display(UI.Type.title))
-    title:SetContentAlignment(1)
+    title:SetTall(titleH + UI.S("sm") + ruleH)
+    title:DockMargin(4, 0, 0, UI.S("sm"))
+    title:SetFont(titleFont)
+    title:SetContentAlignment(7)
     function title:PaintOver(w, h)
         surface.SetDrawColor(C.accent)
-        surface.DrawRect(0, h - 3, 48, 3)
+        surface.DrawRect(0, h - ruleH, UI.Unit(48), ruleH)
     end
 
     local pages, current = {}, nil
@@ -932,7 +939,7 @@ local function OpenPanel()
 
         page:SetVisible(true)
         current, activeId = page, item.id
-        title:SetText(item.group .. "  ›  " .. item.label)
+        title:SetText(item.group .. "  /  " .. item.label) -- "›" não existe na fonte VCR
 
         if item.id ~= GetConVar("sherlockhns_admin_lasttab"):GetString() then
             RunConsoleCommand("sherlockhns_admin_lasttab", item.id)
