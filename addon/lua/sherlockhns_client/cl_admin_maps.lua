@@ -173,7 +173,7 @@ function SherlockHNS.BuildMapsTab(sheet)
 
         if st == ROUND_MAPVOTE then
             txt, enabled = "Troca em andamento", false
-        elseif st == ROUND_WAITING then
+        elseif st == ROUND_WAITING or (ROUND_INTERMISSION and st == ROUND_INTERMISSION) then
             txt, enabled = "Iniciar votação agora", true
         elseif GetGlobalBool("sherlockhns_map_queued", false) then
             txt, enabled = "Cancelar troca na fila", true

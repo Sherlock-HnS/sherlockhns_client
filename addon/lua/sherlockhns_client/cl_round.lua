@@ -30,6 +30,8 @@ local labels   = {
     [ROUND_LMS]      = "ÚLTIMO RUNNER",
     [ROUND_ROULETTE] = "SORTEIO",
 }
+-- gamemode antigo no servidor não define o intervalo
+if ROUND_INTERMISSION then labels[ROUND_INTERMISSION] = "INTERVALO" end
 
 -- Duração total de cada estado (para a barra). Fallback: o que restar.
 local function TotalFor(state, left)
@@ -39,6 +41,7 @@ local function TotalFor(state, left)
         [ROUND_END]      = "EndTime",
         [ROUND_ROULETTE] = "RouletteTime",
     })[state]
+    if ROUND_INTERMISSION and state == ROUND_INTERMISSION then key = "IntermissionTime" end
 
     if key then return math.max(left, GetGlobalInt("sherlockhns_cfg_" .. key, 0)) end
     if state == ROUND_LMS then return math.max(left, SH.LMSTime) end

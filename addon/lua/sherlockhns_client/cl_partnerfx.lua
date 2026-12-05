@@ -25,7 +25,9 @@ local function Supported() return util.NetworkStringToID("sherlockhns_pfx_toggle
 
 local function Blocked(lp)
     local state = GetGlobalInt("sherlockhns_state", ROUND_WAITING)
-    if state == ROUND_WAITING or state == ROUND_ROULETTE then return "Indisponível na espera e no sorteio" end
+    if state == ROUND_WAITING or state == ROUND_ROULETTE or (ROUND_INTERMISSION and state == ROUND_INTERMISSION) then
+        return "Indisponível na espera, no intervalo e no sorteio"
+    end
     if not lp:Alive() or lp:GetObserverMode() ~= OBS_MODE_NONE or lp:Team() == TEAM_SPECTATOR then
         return "Só para quem está vivo"
     end
