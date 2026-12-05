@@ -285,13 +285,26 @@ local function BuildMatchTab(sheet)
         for _, s in ipairs(source.Settings) do AddSlider(protect, s, source.Num(s.key)) end
     end
 
-    -- ----- Lanterna (só com o gamemode que tem a bodycam) -----
+    return pnl
+end
+
+-- ===== Aba: Lanterna (só aparece com o gamemode que tem a bodycam) =====
+local function BuildFlashlightTab(sheet)
+    local UI = SherlockHNS.UI
+    local M = UI.Metrics
     local flash = SherlockHNS.Flashlight
-    if flash then
-        local section = UI.Section(scroll, "admin/match/flashlight", "Lanterna", false)
-        for _, t in ipairs(flash.Toggles) do AddCheck(section, t.label, flash.Toggle(t.key), { key = t.key }) end
-        for _, s in ipairs(flash.Settings) do AddSlider(section, s, flash.Num(s.key)) end
-    end
+
+    local pnl = UI.Create("DPanel", sheet)
+    pnl:SetPaintBackground(false)
+    pnl:DockPadding(M.pad, M.pad, M.pad, M.pad)
+
+    local scroll = UI.Form(pnl)
+    scroll:Dock(FILL)
+    scroll:DockPadding(0, 0, M.gap, 0)
+
+    local section = UI.Section(scroll, "admin/flashlight/bodycam", "Lanterna estilo bodycam", true)
+    for _, t in ipairs(flash.Toggles) do AddCheck(section, t.label, flash.Toggle(t.key), { key = t.key }) end
+    for _, s in ipairs(flash.Settings) do AddSlider(section, s, flash.Num(s.key)) end
 
     return pnl
 end
@@ -515,6 +528,14 @@ local function BuildNav()
                     icon = "icon16/clock.png",
                     keys = "rodada tempo killers chat friendly fire cooldown force field voz heartbeat",
                     build = function(p) return BuildMatchTab(p) end
+                },
+                {
+                    id = "Lanterna",
+                    label = "Lanterna",
+                    icon = "icon16/lightbulb.png",
+                    keys = "bodycam facho brilho alcance balanço",
+                    visible = function() return S.Flashlight ~= nil end,
+                    build = function(p) return BuildFlashlightTab(p) end
                 },
                 {
                     id = "Mutações",
