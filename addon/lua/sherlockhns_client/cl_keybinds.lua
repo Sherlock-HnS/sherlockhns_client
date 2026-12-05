@@ -18,12 +18,20 @@ K.List = {
     { id = "pfx", group = "menu",           label = "Partner: aura e raio",                             default = KEY_R },
 }
 
+-- Slide (gamemode/sh_slide.lua): só com o gamemode que tem o slide.
+-- Sem tecla por padrão: SHIFT + CTRL continua funcionando. Ação de segurar (cl_slide.lua).
+if SherlockHNS.Slide then
+    table.insert(K.List, { id = "slide", group = "move", label = "Deslizar (segure; SHIFT + CTRL também funciona)",
+        default = 0, hold = true })
+end
+
 K.Groups = {
     { id = "menu",  title = "Menu e outfits" },
     { id = "party", title = "Party" },
     { id = "votes", title = "Votações e AFK" },
     { id = "admin", title = "Administração" },
 }
+if SherlockHNS.Slide then table.insert(K.Groups, 2, { id = "move", title = "Movimento" }) end
 
 K.ById, K.cv, K.Binders = {}, {}, setmetatable({}, { __mode = "k" })
 local handlers, down = {}, {}
@@ -91,6 +99,7 @@ local function CanListen()
     end
     return true
 end
+K.CanListen = CanListen
 
 hook.Add("Think", "SherlockHNS_Keys", function()
     local listen
