@@ -1,5 +1,5 @@
--- Aba "Compatibilização" do painel admin (cliente): Pills > Compatibilização.
--- Usada por cl_admin.lua: inner:AddSheet("Compatibilização", SherlockHNS.BuildSpeedNormTab(inner), ...)
+-- Aba "Compatibilização" do painel admin (cliente): Pills > Velocidade e movimento > Compatibilização.
+-- Usada por cl_admin.lua (Pills › Velocidade e movimento): inner:AddSheet("Compatibilização", SherlockHNS.BuildSpeedNormTab(inner), ...)
 -- Shared: sh_speednorm.lua | Servidor: sv_speednorm.lua
 
 local SN = SherlockHNS.SpeedNorm

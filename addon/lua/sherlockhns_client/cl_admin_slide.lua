@@ -1,5 +1,5 @@
--- Aba "Slide" do painel admin (cliente): Pills > Slide.
--- Usada por cl_admin.lua: inner:AddSheet("Slide", SherlockHNS.BuildSlideTab(inner), ...)
+-- Aba "Slide" do painel admin (cliente): Pills > Velocidade e movimento > Slide.
+-- Usada por cl_admin.lua (Pills › Velocidade e movimento): inner:AddSheet("Slide", SherlockHNS.BuildSlideTab(inner), ...)
 -- Shared: gamemode/sh_slide.lua | Servidor: gamemode/sv_slide.lua
 
 local SL = SherlockHNS.Slide
