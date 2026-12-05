@@ -585,23 +585,42 @@ function skin:PaintCheckBox(panel, w, h)
     end
 end
 
-function skin:PaintSlider(panel, w, h)
-    local y = math.floor(h / 2) - 2
-    draw.RoundedBox(2, 0, y, w, 4, C.surface)
+-- Trilha do slider: linha de referência, marcas em 0/25/50/75/100% e trecho
+-- preenchido em dourado até o centro da bolinha. Recebe o DSlider (o DNumSlider
+-- pinta o DSlider interno pelo hook "NumSlider").
+local function PaintSliderTrack(panel, w, h)
+    local th = math.max(2, UI.Unit(4))
+    local y = math.floor((h - th) / 2)
     local knob = panel.Knob
+    local kw = IsValid(knob) and knob:GetWide() or 0
+    -- com SetTrapInside a bolinha anda de kw/2 até w - kw/2
+    local x0, span = math.floor(kw / 2), math.max(1, w - kw)
+
+    local tick = math.max(1, UI.Unit(1))
+    local th2 = math.max(th + 4, UI.Unit(12))
+    surface.SetDrawColor(C.border)
+    for i = 0, 4 do
+        surface.DrawRect(math.floor(x0 + span * i / 4 - tick / 2), math.floor((h - th2) / 2), tick, th2)
+    end
+
+    draw.RoundedBox(math.floor(th / 2), x0, y, span, th, C.border)
     if IsValid(knob) then
-        local kx = knob:GetX() + knob:GetWide() / 2
-        draw.RoundedBox(2, 0, y, kx, 4, C.accent)
+        local kx = knob:GetX() + kw / 2
+        if kx > x0 then draw.RoundedBox(math.floor(th / 2), x0, y, kx - x0, th, C.accent) end
     end
 end
+
+function skin:PaintSlider(panel, w, h) PaintSliderTrack(panel, w, h) end
+function skin:PaintNumSlider(panel, w, h) PaintSliderTrack(panel, w, h) end
 
 function skin:PaintSliderKnob(panel, w, h)
     local s = math.min(w, h)
     local hover = panel:IsHovered() or panel.Depressed
-    draw.RoundedBox(math.floor(s / 2), (w - s) / 2, (h - s) / 2, s, s, hover and C.accentHi or C.text)
+    local x, y, r = (w - s) / 2, (h - s) / 2, math.floor(s / 2)
+    -- contorno escuro para a bolinha não sumir em cima do trecho dourado
+    draw.RoundedBox(r, x, y, s, s, C.background)
+    draw.RoundedBox(math.max(0, r - 2), x + 2, y + 2, s - 4, s - 4, hover and C.accentHi or C.text)
 end
-
-function skin:PaintNumSlider(panel, w, h) end
 
 function skin:PaintTooltip(panel, w, h)
     UI.DrawBox(0, 0, w, h, C.header, C.border, UI.R('sm'))
