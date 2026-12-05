@@ -416,6 +416,9 @@ local function BuildPillsRoot(sheet, owner)
     inner:AddSheet("Whitelist", BuildPillsTab(inner, owner), "icon16/pill.png")
     inner:AddSheet("Velocidades", SherlockHNS.BuildSpeedsTab(inner), "icon16/lightning.png")
     inner:AddSheet("Compatibilização", SherlockHNS.BuildSpeedNormTab(inner), "icon16/arrow_join.png")
+    if SherlockHNS.Slide and SherlockHNS.BuildSlideTab then
+        inner:AddSheet("Slide", SherlockHNS.BuildSlideTab(inner), "icon16/arrow_right.png")
+    end
 
     local hpPanel = SherlockHNS.UI.Create("DPanel", inner)
     hpPanel:SetPaintBackground(false)
@@ -640,7 +643,7 @@ local function BuildNav()
                     id = "Pills (whitelist)",
                     label = "Whitelist e ajustes",
                     icon = "icon16/pill.png",
-                    keys = "velocidade compatibilização vida auditoria kill api habilidades",
+                    keys = "velocidade compatibilização slide deslizar vida auditoria kill api habilidades",
                     build = function(p, f) return BuildPillsRoot(p, f) end
                 },
             },

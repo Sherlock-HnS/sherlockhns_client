@@ -23,6 +23,7 @@ include("cl_partnerfx.lua")
 include("cl_admin_partner.lua")
 include("cl_admin_speeds.lua")
 include("cl_admin_speednorm.lua")
+include("cl_admin_slide.lua")
 include("cl_poll.lua")
 include("cl_admin_poll.lua")
 include("cl_announce.lua")
@@ -46,6 +47,7 @@ include("cl_content.lua")
 include("cl_admin_content.lua")
 include("cl_camera.lua")
 include("cl_flashlight.lua")
+include("cl_slide.lua")
 
 -- Contorno para o !stfu do Sherlock ULX Commands: um arquivo shared chama
 -- SherlockULX.netSend no cliente, onde net.Send não existe. Dá erro e deixa a

@@ -240,6 +240,7 @@ local function BuildGeneral(scroll, ui)
     Section("audio", "Áudio", false)
     Slider("Volume da música do LMS", "hns_lms_volume", 0, 1, 2)
     Check("Batimento cardíaco quando um killer está perto", "hns_heartbeat")
+    if ConVarExists("hns_slide_sound") then Check("Som de arrasto ao deslizar", "hns_slide_sound") end
 end
 
 local function BuildSettings(parent)
