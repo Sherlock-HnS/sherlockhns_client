@@ -364,6 +364,13 @@ function P.BuildTab(parent, ui)
                 return true
             end
         end
+        -- a rolagem fica presa na lista: no começo/fim dela o DVScrollBar devolve false
+        -- e a roda do mouse passaria para o pai (o combo e a janela, que rolava junto)
+        local wheel = menu.OnMouseWheeled
+        function menu:OnMouseWheeled(delta)
+            wheel(self, delta)
+            return true
+        end
         menu:InvalidateLayout(true)
         local x, top = self:LocalToScreen(0, 0)
         local below = top + self:GetTall()
