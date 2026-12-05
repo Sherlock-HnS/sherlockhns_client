@@ -47,7 +47,6 @@ local infectFlash = -10
 local lastTeam
 
 local activeCache, nextActiveUpdate = {}, 0
-local alive_count, nextAliveCountUpdate = 0, 0
 local chipNames, isActive = {}, {}
 
 -- Retorna true se desenhou (para empilhar os banners sem buracos)
@@ -112,19 +111,6 @@ local function DrawRotation(now)
     surface.DrawRect(x - bw / 2 - 2, y + U(30) - 2, bw + 4, bh + 4)
     surface.SetDrawColor(warn and 255 or COL_ACCENT.r, warn and 70 or COL_ACCENT.g, warn and 70 or COL_ACCENT.b, 255)
     surface.DrawRect(x - bw / 2, y + U(30), bw * math.Clamp(left / total, 0, 1), bh)
-end
-
-local function DrawInfection(now)
-    if now >= nextAliveCountUpdate then
-        nextAliveCountUpdate = now + 0.25
-        alive_count = 0
-        for _, p in ipairs(team.GetPlayers(TEAM_HIDERS)) do
-            if p:Alive() then alive_count = alive_count + 1 end
-        end
-    end
-
-    draw.SimpleTextOutlined("Runners restantes: " .. alive_count, F(22), ScrW() / 2, SherlockHNS.UI.HUDY("status") + U(38),
-        Color(120, 255, 140), TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, 1, color_black)
 end
 
 -- 2x Speed: rastros de vento nas bordas da tela, mais fortes quanto mais rápido
@@ -269,6 +255,5 @@ hook.Add("HUDPaint", "SherlockHNS_Mutation_HUD", function()
 
     if isActive.bhop then DrawBhop(lp) end
     if isActive.rotation then DrawRotation(now) end
-    if isActive.infection then DrawInfection(now) end
     if isActive.speed2x then DrawSpeedLines(lp) end
 end)
