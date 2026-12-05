@@ -1,28 +1,20 @@
 -- Efeitos de Partner (cliente): botão no canto, aura e raio.
 -- Servidor: gamemode/sv_partnerfx.lua
--- Nada aqui atravessa parede: os materiais respeitam a profundidade (sem $ignorez),
--- sem halo, sem luz dinâmica e sem entidades.
+-- Nada é desenhado através de parede (sem $ignorez, halo ou entidades). O raio é o
+-- do pill Herobrine, que tem um clarão rápido capaz de iluminar além de parede fina.
 
 local SH = SherlockHNS
 local P  = SH.Partner
 local K  = SH.Keys
 
-CreateClientConVar("hns_pfx_color", "80 190 255", true, true, "Cor da aura e do raio (r g b).")
+CreateClientConVar("hns_pfx_color", "80 190 255", true, true, "Cor da aura (r g b).")
 
 local SOUND         = "sound/sherlockhns/partner/raio.mp3"
 local AURA_RANGE    = 2500 * 2500 -- além disso a aura nem é desenhada
 local AURA_SPRITES  = 12
-local BOLT_TIME     = 0.6
 
 local glow = CreateMaterial("hns_pfx_glow", "UnlitGeneric", {
     ["$basetexture"] = "sprites/light_glow02",
-    ["$additive"]    = "1",
-    ["$vertexcolor"] = "1",
-    ["$vertexalpha"] = "1",
-})
-
-local beam = CreateMaterial("hns_pfx_beam", "UnlitGeneric", {
-    ["$basetexture"] = "vgui/white",
     ["$additive"]    = "1",
     ["$vertexcolor"] = "1",
     ["$vertexalpha"] = "1",
@@ -32,6 +24,8 @@ local beam = CreateMaterial("hns_pfx_beam", "UnlitGeneric", {
 local function Supported() return util.NetworkStringToID("sherlockhns_pfx_toggle") ~= 0 end
 
 local function Blocked(lp)
+    local state = GetGlobalInt("sherlockhns_state", ROUND_WAITING)
+    if state == ROUND_WAITING or state == ROUND_ROULETTE then return "Indisponível na espera e no sorteio" end
     if not lp:Alive() or lp:GetObserverMode() ~= OBS_MODE_NONE or lp:Team() == TEAM_SPECTATOR then
         return "Só para quem está vivo"
     end
@@ -140,29 +134,7 @@ local function DrawAuras()
 end
 
 -- ===== Raio =====
-local bolts, playing = {}, {}
-
--- três feixes tortos que saem do alto e se juntam no ponto atingido, como no Minecraft
-local function MakeBolt(pos)
-    local top = util.TraceLine({
-        start = pos + Vector(0, 0, 40),
-        endpos = pos + Vector(0, 0, 900),
-        mask = MASK_SOLID_BRUSHONLY,
-    }).HitPos
-
-    local branches = {}
-    for b = 1, 3 do
-        local from = top + Vector(math.Rand(-90, 90), math.Rand(-90, 90), 0)
-        local points = { from }
-        for i = 1, 5 do
-            local p = LerpVector(i / 6, from, pos)
-            points[#points + 1] = p + Vector(math.Rand(-20, 20), math.Rand(-20, 20), 0)
-        end
-        points[#points + 1] = pos
-        branches[b] = points
-    end
-    return branches
-end
+local playing = {}
 
 -- só quem está dentro do alcance ouve; o volume cai com a distância
 local function PlayThunder(pos, radius)
@@ -179,37 +151,18 @@ local function PlayThunder(pos, radius)
 end
 
 net.Receive("sherlockhns_pfx_strike", function()
-    local pos, tint, radius = net.ReadVector(), net.ReadVector(), net.ReadUInt(16)
+    local pos = net.ReadVector()
+    net.ReadVector() -- cor: o raio tem a do efeito original
+    local radius = net.ReadUInt(16)
 
-    bolts[#bolts + 1] = { branches = MakeBolt(pos), tint = tint, ends = CurTime() + BOLT_TIME }
+    -- o mesmo raio do pill Herobrine (addon herobrine, lua/effects)
+    local data = EffectData()
+    data:SetOrigin(pos)
+    util.Effect("Herobrine_thunder_red", data)
     PlayThunder(pos, radius)
 end)
-
-local white = Vector(1, 1, 1)
-
-local function DrawBolts()
-    local time = CurTime()
-
-    for n = #bolts, 1, -1 do
-        local bolt = bolts[n]
-        local left = (bolt.ends - time) / BOLT_TIME
-
-        if left <= 0 then
-            table.remove(bolts, n)
-        else
-            render.SetMaterial(beam)
-            for _, points in ipairs(bolt.branches) do
-                for i = 1, #points - 1 do
-                    render.DrawBeam(points[i], points[i + 1], 14, 0, 1, SetColor(bolt.tint, 130 * left))
-                    render.DrawBeam(points[i], points[i + 1], 4, 0, 1, SetColor(white, 220 * left))
-                end
-            end
-        end
-    end
-end
 
 hook.Add("PostDrawTranslucentRenderables", "SherlockHNS_PartnerFx", function(depth, sky)
     if depth or sky then return end
     DrawAuras()
-    if bolts[1] then DrawBolts() end
 end)

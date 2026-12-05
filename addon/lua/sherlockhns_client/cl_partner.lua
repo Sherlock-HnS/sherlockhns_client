@@ -269,7 +269,8 @@ function P.BuildTab(parent, ui)
 
     Section("pfx", "Aura e raio (partner)", true)
     Info("No jogo, aperte a tecla do botão no canto da tela para ligar ou desligar a aura. " ..
-        "Na primeira vez em cada partida cai um raio. Não funciona como pill.")
+        "Na primeira vez em cada partida cai um raio. Não funciona como pill, " ..
+        "na espera por jogadores nem no sorteio.")
     local cvPfx = GetConVar("hns_pfx_color")
     local pfxColor = SherlockHNS.UI.Create("DColorMixer", target)
     pfxColor:Dock(TOP)
@@ -280,7 +281,7 @@ function P.BuildTab(parent, ui)
     pfxColor:SetWangs(true)
     local r, g, b = string.match(cvPfx:GetString(), "(%d+) (%d+) (%d+)")
     pfxColor:SetColor(Color(tonumber(r) or 80, tonumber(g) or 190, tonumber(b) or 255))
-    Btn(function() return "Salvar cor da aura e do raio" end, function()
+    Btn(function() return "Salvar cor da aura" end, function()
         local c = pfxColor:GetColor()
         cvPfx:SetString(("%d %d %d"):format(c.r, c.g, c.b))
         surface.PlaySound("buttons/button14.wav")
