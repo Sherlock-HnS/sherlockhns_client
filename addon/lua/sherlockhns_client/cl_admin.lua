@@ -183,30 +183,32 @@ local function ConfigValue(s)
     return GetGlobalInt("sherlockhns_cfg_" .. s.key, s.default)
 end
 
-local function BuildMatchTab(sheet)
-    local UI = SherlockHNS.UI
+-- Página com formulário rolável (padding padrão + scroll)
+local function FormPage(sheet)
     local M = UI.Metrics
-
     local pnl = UI.Create("DPanel", sheet)
     pnl:SetPaintBackground(false)
     pnl:DockPadding(M.pad, M.pad, M.pad, M.pad)
 
-    -- estado e ações ficam sempre visíveis, acima das seções
-    local status = UI.Create("DLabel", pnl)
-    status:Dock(TOP)
-    status:DockMargin(0, 0, 0, M.gap)
-    status:SetTall(22)
-    status:SetFont(UI.Font(16, 700))
-    function status:Think()
-        local state = GetGlobalInt("sherlockhns_state", ROUND_WAITING)
-        local endAt = GetGlobalFloat("sherlockhns_state_end", 0)
-        local txt = "Estado: " .. (SherlockHNS.StateNames[state] or "?")
-        if endAt > 0 then
-            txt = txt .. " (" .. math.max(0, math.ceil(endAt - CurTime())) .. "s)"
-        end
-        self:SetText(txt)
-    end
+    local scroll = UI.Form(pnl)
+    scroll:Dock(FILL)
+    scroll:DockPadding(0, 0, M.gap, 0)
+    return pnl, scroll
+end
 
+local function SettingByKey(list, key)
+    for _, s in ipairs(list) do
+        if s.key == key then return s end
+    end
+end
+
+-- ===== Página: Partida › Rodada =====
+local function BuildMatchTab(sheet)
+    local M = UI.Metrics
+    local pnl, scroll = FormPage(sheet)
+
+    -- ações ficam sempre visíveis, acima das seções
+    -- (estado da rodada e "Partida automática" ficam na barra lateral)
     local row = UI.Row(pnl, TOP)
     row:DockMargin(0, 0, 0, M.pad)
     for _, def in ipairs({
@@ -216,95 +218,98 @@ local function BuildMatchTab(sheet)
         UI.Button(row, def[1], function() SendAction(def[2]) end)
     end
 
-    local scroll = UI.Form(pnl)
-    scroll:Dock(FILL)
-    scroll:DockPadding(0, 0, M.gap, 0)
+    local times = UI.Section(scroll, "admin/match/round", "Tempos da rodada", true)
+    local bonus = UI.Section(scroll, "admin/match/bonus", "Bônus por eliminação", true)
+    local rules = UI.Section(scroll, "admin/match/rules", "Regras", true)
 
-    local round   = UI.Section(scroll, "admin/match/round", "Rodada", true)
-    local killers = UI.Section(scroll, "admin/match/killers", "Killers", true)
-    local chat    = UI.Section(scroll, "admin/match/chat", "Chat e voz", false)
-    local protect = UI.Section(scroll, "admin/match/protect", "Force field e cooldown", false)
-
-    -- ----- Rodada -----
-    AddCheck(round, "Partida automática", GetGlobalBool("sherlockhns_auto", true), { key = "AutoMatch" })
-
-    local killerAura
-    local bonusSlider
-    local bonusOn = GetGlobalBool("sherlockhns_kill_time_bonus_on", false)
+    -- ----- Tempos -----
     for _, s in ipairs(SherlockHNS.TimeSettings) do
-        if s.key == "KillerAuraTime" then
-            killerAura = s
-        elseif s.key ~= "KillTimeBonusTime" then
-            AddSlider(round, s, ConfigValue(s))
+        if s.key ~= "KillerAuraTime" and s.key ~= "KillTimeBonusTime" then
+            AddSlider(times, s, ConfigValue(s))
         end
     end
 
-    -- o bônus e o tempo dele ficam juntos
-    AddCheck(round, "Adicionar tempo ao matar um runner", bonusOn, {
+    -- ----- Bônus: a opção e o tempo dela ficam juntos -----
+    local bonusSlider
+    local bonusOn = GetGlobalBool("sherlockhns_kill_time_bonus_on", false)
+    AddCheck(bonus, "Adicionar tempo ao matar um runner", bonusOn, {
         key = "KillTimeBonusOn",
         after = function(val) if IsValid(bonusSlider) then bonusSlider:SetEnabled(val) end end,
     })
-    for _, s in ipairs(SherlockHNS.TimeSettings) do
-        if s.key == "KillTimeBonusTime" then
-            bonusSlider = AddSlider(round, s, ConfigValue(s))
-            bonusSlider:SetEnabled(bonusOn)
-        end
+    local bs = SettingByKey(SherlockHNS.TimeSettings, "KillTimeBonusTime")
+    if bs then
+        bonusSlider = AddSlider(bonus, bs, ConfigValue(bs))
+        bonusSlider:SetEnabled(bonusOn)
     end
 
-    AddCheck(round, "Friendly fire entre jogadores do mesmo time",
+    -- ----- Regras -----
+    AddCheck(rules, "Friendly fire entre jogadores do mesmo time",
         GetGlobalBool("sherlockhns_friendly_fire", false), { key = "FriendlyFire" })
-    AddCheck(round, "Bloquear troca de skin (Outfitter) durante a partida",
+    AddCheck(rules, "Bloquear troca de skin (Outfitter) durante a partida",
         GetGlobalBool("sherlockhns_lock_skin", true), { key = "LockSkinInMatch" })
 
-    -- ----- Killers -----
+    return pnl
+end
+
+-- ===== Página: Killers › Regras =====
+local function BuildKillerRulesTab(sheet)
+    local pnl, scroll = FormPage(sheet)
+
+    local amount = UI.Section(scroll, "admin/killers/amount", "Quantidade de killers", true)
+    local aura   = UI.Section(scroll, "admin/killers/aura", "Aura e heartbeat", true)
+
     local dynamic = GetGlobalBool("sherlockhns_dynkillers", true)
     local count
-    AddCheck(killers, "Killers dinâmicos (1 a cada 10 runners)", dynamic, {
+    AddCheck(amount, "Killers dinâmicos (1 a cada 10 runners)", dynamic, {
         key = "DynamicKillers",
         after = function(val) if IsValid(count) then count:SetEnabled(not val) end end,
     })
     local ks = SherlockHNS.KillerCountSetting
-    count = AddSlider(killers, ks, ConfigValue(ks))
+    count = AddSlider(amount, ks, ConfigValue(ks))
     count:SetEnabled(not dynamic) -- slider só vale no modo fixo
-    if killerAura then AddSlider(killers, killerAura, ConfigValue(killerAura)) end
-    AddCheck(killers, "Heartbeat silencioso quando o killer está agachado",
+
+    local as = SettingByKey(SherlockHNS.TimeSettings, "KillerAuraTime")
+    if as then AddSlider(aura, as, ConfigValue(as)) end
+    AddCheck(aura, "Heartbeat silencioso quando o killer está agachado",
         GetGlobalBool("sherlockhns_hb_crouch_silent", true), { key = "HeartbeatCrouchSilent" })
 
-    -- ----- Chat e voz -----
+    -- force field e cooldown: cada um na sua seção
+    for _, group in ipairs({
+        { "forcefield", "Force field", SherlockHNS.ForceField },
+        { "cooldown", "Cooldown do killer", SherlockHNS.Cooldown },
+    }) do
+        local source = group[3]
+        local body = UI.Section(scroll, "admin/killers/" .. group[1], group[2], false)
+        for _, t in ipairs(source.Toggles) do AddCheck(body, t.label, source.Toggle(t.key), { key = t.key }) end
+        for _, s in ipairs(source.Settings) do AddSlider(body, s, source.Num(s.key)) end
+    end
+
+    return pnl
+end
+
+-- ===== Página: Comunicação › Chat e voz =====
+local function BuildChatTab(sheet)
+    local pnl, scroll = FormPage(sheet)
+
+    local chat  = UI.Section(scroll, "admin/comm/chat", "Chat", true)
+    local voice = UI.Section(scroll, "admin/comm/voice", "Voz", true)
+
     AddCheck(chat, "Separar chat (vivos / mortos / global só admin)",
         GetGlobalBool("sherlockhns_chat_sep", true), { key = "ChatSeparation" })
     AddCheck(chat, "Chat do site visível para todos (mesmo com a separação ligada)",
         GetGlobalBool("sherlockhns_sitechat_all", false), { key = "SiteChatToAll" })
-    AddCheck(chat, "Voz: oclusão por paredes (trace por par)",
-        GetGlobalBool("sherlockhns_voice_occ", false), { key = "VoiceOcclusion" })
-    for _, s in ipairs(SherlockHNS.VoiceSettings) do AddSlider(chat, s, ConfigValue(s)) end
 
-    -- ----- Force field e cooldown -----
-    for _, group in ipairs({
-        { "Force field", SherlockHNS.ForceField }, { "Cooldown do killer", SherlockHNS.Cooldown },
-    }) do
-        local source = group[2]
-        UI.Heading(protect, group[1])
-        for _, t in ipairs(source.Toggles) do AddCheck(protect, t.label, source.Toggle(t.key), { key = t.key }) end
-        for _, s in ipairs(source.Settings) do AddSlider(protect, s, source.Num(s.key)) end
-    end
+    AddCheck(voice, "Voz: oclusão por paredes (trace por par)",
+        GetGlobalBool("sherlockhns_voice_occ", false), { key = "VoiceOcclusion" })
+    for _, s in ipairs(SherlockHNS.VoiceSettings) do AddSlider(voice, s, ConfigValue(s)) end
 
     return pnl
 end
 
 -- ===== Aba: Lanterna (só aparece com o gamemode que tem a bodycam) =====
 local function BuildFlashlightTab(sheet)
-    local UI = SherlockHNS.UI
-    local M = UI.Metrics
     local flash = SherlockHNS.Flashlight
-
-    local pnl = UI.Create("DPanel", sheet)
-    pnl:SetPaintBackground(false)
-    pnl:DockPadding(M.pad, M.pad, M.pad, M.pad)
-
-    local scroll = UI.Form(pnl)
-    scroll:Dock(FILL)
-    scroll:DockPadding(0, 0, M.gap, 0)
+    local pnl, scroll = FormPage(sheet)
 
     local section = UI.Section(scroll, "admin/flashlight/bodycam", "Lanterna estilo bodycam", true)
     for _, t in ipairs(flash.Toggles) do AddCheck(section, t.label, flash.Toggle(t.key), { key = t.key }) end
@@ -411,35 +416,37 @@ local function BuildPillsTab(sheet, owner)
     return pnl
 end
 
-local function BuildPillsRoot(sheet, owner)
-    local pnl = SherlockHNS.UI.Create("DPanel", sheet)
+-- ===== Página: Pills › Movimento (velocidades, compatibilização e slide) =====
+local function BuildMovementTab(sheet)
+    local pnl = UI.Create("DPanel", sheet)
     pnl:SetPaintBackground(false)
 
-    local inner = SherlockHNS.UI.Create("DPropertySheet", pnl)
+    local inner = UI.Create("DPropertySheet", pnl)
     inner:Dock(FILL)
-    inner:AddSheet("Whitelist", BuildPillsTab(inner, owner), "icon16/pill.png")
     inner:AddSheet("Velocidades", SherlockHNS.BuildSpeedsTab(inner), "icon16/lightning.png")
     inner:AddSheet("Compatibilização", SherlockHNS.BuildSpeedNormTab(inner), "icon16/arrow_join.png")
     if SherlockHNS.Slide and SherlockHNS.BuildSlideTab then
         inner:AddSheet("Slide", SherlockHNS.BuildSlideTab(inner), "icon16/arrow_right.png")
     end
+    UI.RememberSheet(inner, "admin/movement")
 
-    local hpPanel = SherlockHNS.UI.Create("DPanel", inner)
+    return pnl
+end
+
+-- ===== Página: Pills › Vida das pills =====
+local function BuildPillHealthTab(sheet, owner)
+    local hpPanel = UI.Create("DPanel", sheet)
     hpPanel:SetPaintBackground(false)
     hpPanel:DockPadding(8, 8, 8, 8)
-    local hint = SherlockHNS.UI.Create("DLabel", hpPanel)
+    local hint = UI.Create("DLabel", hpPanel)
     hint:Dock(TOP)
     hint:SetTall(24)
     hint:SetDark(true)
     hint:SetText("Selecione uma pill e defina a vida máxima. Use 0 para voltar ao valor original do pack.")
-    local hpList = SherlockHNS.UI.Create("DListView", hpPanel)
+    local hpList = UI.Create("DListView", hpPanel)
     hpList:Dock(FILL)
     hpList:AddColumn("Pill")
     hpList:AddColumn("Vida configurada"):SetFixedWidth(120)
-    for _, pill in ipairs(GetAllPills()) do
-        local line = hpList:AddLine(pill.label, pillHealth[pill.name] or "padrão")
-        line.pillName = pill.name
-    end
     function owner:RefreshHealth()
         hpList:Clear()
         for _, pill in ipairs(GetAllPills()) do
@@ -447,25 +454,24 @@ local function BuildPillsRoot(sheet, owner)
             line.pillName = pill.name
         end
     end
+    owner:RefreshHealth()
 
-    local hpRow = SherlockHNS.UI.Row(hpPanel)
-    local hpEntry = SherlockHNS.UI.Create("DTextEntry", hpRow)
+    local hpRow = UI.Row(hpPanel)
+    local hpEntry = UI.Create("DTextEntry", hpRow)
     hpEntry:Dock(LEFT)
     hpEntry:SetWide(120)
     hpEntry:SetPlaceholderText("Vida (0 = padrão)")
     hpList.OnRowSelected = function(_, _, line)
         hpEntry:SetText(tostring(pillHealth[line.pillName] or 0))
     end
-    local hpSave = SherlockHNS.UI.Button(hpRow, "Aplicar vida")
+    local hpSave = UI.Button(hpRow, "Aplicar vida")
     hpSave.DoClick = function()
         local line = hpList:GetSelectedLine()
         local selected = line and hpList:GetLine(line)
         if selected then SendPillHealth(selected.pillName, hpEntry:GetValue()) end
     end
-    inner:AddSheet("Vida das pills", hpPanel, "icon16/heart.png")
-    SherlockHNS.UI.RememberSheet(inner, "admin/pills")
 
-    return pnl
+    return hpPanel
 end
 
 local function BuildSpawnsTab(sheet)
@@ -530,24 +536,16 @@ local function BuildNav()
             items = {
                 {
                     id = "Partida",
-                    label = "Controle da partida",
+                    label = "Rodada",
                     icon = "icon16/clock.png",
-                    keys = "rodada tempo killers chat friendly fire cooldown force field voz heartbeat",
+                    keys = "controle partida automática iniciar cancelar tempo bônus friendly fire skin outfitter",
                     build = function(p) return BuildMatchTab(p) end
-                },
-                {
-                    id = "Lanterna",
-                    label = "Lanterna",
-                    icon = "icon16/lightbulb.png",
-                    keys = "bodycam facho brilho alcance balanço",
-                    visible = function() return S.Flashlight ~= nil end,
-                    build = function(p) return BuildFlashlightTab(p) end
                 },
                 {
                     id = "Mutações",
                     label = "Mutações",
                     icon = "icon16/lightning.png",
-                    keys = "breu bhop infecção juggernaut rotation 2x speed velocidade",
+                    keys = "breu bhop infecção juggernaut armas rotation 2x speed velocidade",
                     build = function(p) return S.BuildMutationsTab(p) end
                 },
                 {
@@ -564,24 +562,58 @@ local function BuildNav()
                     keys = "spawn killer runner câmera menu",
                     build = function(p) return BuildSpawnsTab(p) end
                 },
+                {
+                    id = "Lanterna",
+                    label = "Lanterna",
+                    icon = "icon16/lightbulb.png",
+                    keys = "bodycam facho brilho alcance balanço",
+                    visible = function() return S.Flashlight ~= nil end,
+                    build = function(p) return BuildFlashlightTab(p) end
+                },
             },
         },
         {
-            title = "Comunicação",
+            title = "Killers",
             items = {
                 {
-                    id = "Anúncio",
-                    label = "Anúncio",
-                    icon = "icon16/bell.png",
-                    keys = "aviso título",
-                    build = function(p) return S.BuildAnnounceTab(p) end
+                    id = "KillerRules",
+                    label = "Regras dos killers",
+                    icon = "icon16/user_red.png",
+                    keys = "quantidade dinâmicos aura heartbeat agachado force field cooldown proteção",
+                    build = function(p) return BuildKillerRulesTab(p) end
                 },
                 {
-                    id = "Enquete",
-                    label = "Enquete",
-                    icon = "icon16/chart_bar.png",
-                    keys = "votação pergunta",
-                    build = function(p) return S.BuildPollTab(p) end
+                    id = "Killers",
+                    label = "Seleção e fila",
+                    icon = "icon16/group.png",
+                    keys = "fixar bloquear sorteio fila partner elegibilidade",
+                    build = function(p) return S.BuildKillersTab(p) end
+                },
+            },
+        },
+        {
+            title = "Pills",
+            items = {
+                {
+                    id = "Pills (whitelist)",
+                    label = "Whitelist",
+                    icon = "icon16/pill.png",
+                    keys = "auditoria kill api abilities habilidades espectador",
+                    build = function(p, f) return BuildPillsTab(p, f) end
+                },
+                {
+                    id = "Movimento",
+                    label = "Velocidade e movimento",
+                    icon = "icon16/arrow_right.png",
+                    keys = "velocidades compatibilização normalização slide deslizar",
+                    build = function(p) return BuildMovementTab(p) end
+                },
+                {
+                    id = "VidaPills",
+                    label = "Vida das pills",
+                    icon = "icon16/heart.png",
+                    keys = "hp vida máxima",
+                    build = function(p, f) return BuildPillHealthTab(p, f) end
                 },
             },
         },
@@ -610,27 +642,6 @@ local function BuildNav()
                     build = function(p) return S.BuildAfkTab(p) end
                 },
                 {
-                    id = "Killers",
-                    label = "Killers e fila",
-                    icon = "icon16/user_red.png",
-                    keys = "fixar bloquear sorteio fila partner",
-                    build = function(p) return S.BuildKillersTab(p) end
-                },
-                {
-                    id = "Partner",
-                    label = "Partners e códigos",
-                    icon = "icon16/star.png",
-                    keys = "revives código vip limites",
-                    build = function(p) return S.BuildPartnerTab(p) end
-                },
-                {
-                    id = "Exclusivos",
-                    label = "Exclusivos Partner",
-                    icon = "icon16/lock.png",
-                    keys = "pill lms música partner vip exclusivo bloquear",
-                    build = function(p) return S.BuildExclusiveTab(p) end
-                },
-                {
                     id = "Tags",
                     label = "Tags",
                     icon = "icon16/tag_blue.png",
@@ -640,14 +651,47 @@ local function BuildNav()
             },
         },
         {
-            title = "Pills",
+            title = "Partners",
             items = {
                 {
-                    id = "Pills (whitelist)",
-                    label = "Whitelist e ajustes",
-                    icon = "icon16/pill.png",
-                    keys = "velocidade compatibilização slide deslizar vida auditoria kill api habilidades",
-                    build = function(p, f) return BuildPillsRoot(p, f) end
+                    id = "Partner",
+                    label = "Partners e códigos",
+                    icon = "icon16/star.png",
+                    keys = "revives código vip limites",
+                    build = function(p) return S.BuildPartnerTab(p) end
+                },
+                {
+                    id = "Exclusivos",
+                    label = "Conteúdo exclusivo",
+                    icon = "icon16/lock.png",
+                    keys = "pill lms música partner vip exclusivo bloquear",
+                    build = function(p) return S.BuildExclusiveTab(p) end
+                },
+            },
+        },
+        {
+            title = "Comunicação",
+            items = {
+                {
+                    id = "Chat",
+                    label = "Chat e voz",
+                    icon = "icon16/comments.png",
+                    keys = "separar mortos vivos global site oclusão paredes alcance",
+                    build = function(p) return BuildChatTab(p) end
+                },
+                {
+                    id = "Anúncio",
+                    label = "Anúncio",
+                    icon = "icon16/bell.png",
+                    keys = "aviso título",
+                    build = function(p) return S.BuildAnnounceTab(p) end
+                },
+                {
+                    id = "Enquete",
+                    label = "Enquete",
+                    icon = "icon16/chart_bar.png",
+                    keys = "votação pergunta",
+                    build = function(p) return S.BuildPollTab(p) end
                 },
             },
         },
