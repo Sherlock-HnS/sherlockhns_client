@@ -54,6 +54,7 @@ jobs:
             case "$path" in
               addon/resource/fonts/helpme.ttf|addon/resource/fonts/vcr_osd_mono.ttf|addon/lua/sherlockhns_client/licenses/help_me.lua) ;;
               addon/addon.json|addon/materials/sherlockhns/*.png|addon/sound/sherlockhns/lms/*.mp3) ;;
+              addon/sound/sherlockhns/partner/raio.mp3) ;;
               addon/lua/sherlockhns_client/sh_lms_playlist.lua) ;;
               addon/lua/sherlockhns_client/*)
                 case "${path#addon/lua/sherlockhns_client/}" in
