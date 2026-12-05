@@ -38,8 +38,8 @@ net.Receive("sherlockhns_partner_result", function()
     surface.PlaySound(ok and "buttons/button14.wav" or "buttons/button10.wav")
 end)
 
-local lmsTheme = CreateClientConVar("hns_lms_theme", "", true, true)
-local mainPill = CreateClientConVar("hns_character_main", "", true, true)
+local lmsTheme   = CreateClientConVar("hns_lms_theme", "", true, true)
+local mainPill   = CreateClientConVar("hns_character_main", "", true, true)
 local catalogNet = "sherlockhns_character_catalog"
 local catalogPanel
 
@@ -83,20 +83,20 @@ local function BuildCharacter(parent, ui)
     bar:SetTrapInside(true)
     bar:SetSlideX(0)
     bar.Paint = function(_, w, h)
-        draw.RoundedBox(U(4), 0, h/4, w, h/2, Color(48,48,53))
+        draw.RoundedBox(U(4), 0, h / 4, w, h / 2, Color(48, 48, 53))
     end
     bar.Knob.Paint = function(_, w, h)
         draw.RoundedBox(U(4), 0, 0, w, h, ui.accent)
     end
     local function scroll(x)
-        grid:SetPos(-math.Round(math.max(0, grid:GetWide()-strip:GetWide()) * x), 0)
+        grid:SetPos(-math.Round(math.max(0, grid:GetWide() - strip:GetWide()) * x), 0)
     end
     bar.OnValueChanged = function(_, x) scroll(x) end
     strip.PerformLayout = function(_, w)
         bar:SetPos(0, cardH + U(6))
         bar:SetSize(w, U(12))
         bar:SetVisible(grid:GetWide() > w)
-        bar.Knob:SetSize(math.Clamp(w*w/math.max(1,grid:GetWide()), math.min(U(24),w), w), U(12))
+        bar.Knob:SetSize(math.Clamp(w * w / math.max(1, grid:GetWide()), math.min(U(24), w), w), U(12))
         scroll(bar:GetSlideX())
     end
     grid:SetWide(U(320))
@@ -151,7 +151,8 @@ local function BuildCharacter(parent, ui)
                     surface.DrawOutlinedRect(0, 0, w, h, U(2))
                 end
                 if id == "" then
-                    draw.SimpleText("?", F(42), w / 2, inset + picture / 2, ui.accent, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                    draw.SimpleText("?", F(42), w / 2, inset + picture / 2, ui.accent, TEXT_ALIGN_CENTER,
+                        TEXT_ALIGN_CENTER)
                 end
                 draw.SimpleText(captionText, font, w / 2, h - caption / 2,
                     active and ui.accent or color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
@@ -297,8 +298,16 @@ function P.BuildTab(parent, ui)
     theme:SetSortItems(false)
     local Exclusive = SherlockHNS.Exclusive
     -- refeita quando o admin muda os exclusivos (e quando o status de partner muda)
-    local function FillThemes()
+    local lastThemeSig
+    local function FillThemes(force)
         if not IsValid(theme) then return end
+        local sig = { tostring(P.IsPartner(lp)), lmsTheme:GetString() }
+        for _, track in ipairs(SherlockHNS.LMS.Playlist) do
+            if track.id then sig[#sig + 1] = track.id .. (Exclusive.Tracks[track.id] and "*" or "") end
+        end
+        sig = table.concat(sig, "\n")
+        if not force and sig == lastThemeSig then return end -- nada mudou: não fecha o menu aberto
+        lastThemeSig = sig
         theme:Clear()
         theme:AddChoice("Aleatório", "")
         theme:SetValue("Aleatório")
@@ -326,6 +335,7 @@ function P.BuildTab(parent, ui)
             FillThemes()
         end
     end
+
     function theme:OnMenuOpened(menu)
         local width, rowH = self:GetWide(), UU(35)
         local font, colors = F(20), SherlockHNS.UI.Colors
@@ -358,6 +368,7 @@ function P.BuildTab(parent, ui)
         local y = below + menu:GetTall() <= ScrH() and below or math.max(0, top - menu:GetTall())
         menu:SetPos(x, y)
     end
+
     -- campo fechado: com estrela, o texto padrão fica invisível e é redesenhado
     local HIDDEN = Color(0, 0, 0, 0)
     function theme:PaintOver(w, h)
@@ -370,11 +381,12 @@ function P.BuildTab(parent, ui)
         surface.SetFont(font)
         DrawStarred(shown, font, (w - surface.GetTextSize(shown)) / 2, h / 2, SherlockHNS.UI.Colors.text)
     end
+
     theme.OnSelect = function(_, _, _, id)
         if Exclusive.TrackLocked(id) then
             notification.AddLegacy("Essa música é exclusiva para partners.", NOTIFY_ERROR, 4)
             surface.PlaySound("buttons/button10.wav")
-            FillThemes() -- volta para a escolha anterior
+            FillThemes(true) -- volta para a escolha anterior
             return
         end
         lmsTheme:SetString(id)
@@ -590,11 +602,13 @@ function P.BuildTab(parent, ui)
         if IsValid(r) then r:SetKeyboardInputEnabled(true) end
         hook.Run("OnTextEntryGetFocus", self)
     end
+
     function tagEntry:OnLoseFocus()
         local r = RootPopup()
         if IsValid(r) then r:SetKeyboardInputEnabled(false) end
         hook.Run("OnTextEntryLoseFocus", self)
     end
+
     local tagChoice = SherlockHNS.UI.Create("DComboBox", target)
     tagChoice:Dock(TOP)
     tagChoice:DockMargin(0, 0, UU(16), UU(6))
