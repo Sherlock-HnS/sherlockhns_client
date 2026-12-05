@@ -403,6 +403,9 @@ function UI.Section(parent, key, title, defaultOpen, ui)
     body:SetTall(0)
     body:SetVisible(open)
 
+    -- usado pela busca do painel admin para achar e abrir a seção
+    box.hnsSection = { title = title, head = head, body = body, box = box }
+
     head.DoClick = function()
         open = not open
         cookie.Set(cookieName, open and '1' or '0')

@@ -658,6 +658,7 @@ local function BuildNav()
             label = def.pillBar and "Pills (spawn)" or def.name,
             icon  = def.icon,
             keys  = "spawn criar " .. def.name,
+            noIndex = true, -- navegador de conteúdo, não tem opções
             build = function(p) return S.BuildCreationTab(p, def) end,
         }
     end
@@ -681,6 +682,104 @@ local function BuildNav()
         for _, it in ipairs(g.items) do it.group = g.title end
     end
     return groups
+end
+
+-- ===== Busca =====
+-- minúsculas e sem acentos, para "configuracao" achar "Configuração"
+local ACCENTS = {
+    ["á"] = "a", ["à"] = "a", ["â"] = "a", ["ã"] = "a", ["ä"] = "a",
+    ["Á"] = "a", ["À"] = "a", ["Â"] = "a", ["Ã"] = "a", ["Ä"] = "a",
+    ["é"] = "e", ["è"] = "e", ["ê"] = "e", ["É"] = "e", ["È"] = "e", ["Ê"] = "e",
+    ["í"] = "i", ["ì"] = "i", ["î"] = "i", ["Í"] = "i", ["Ì"] = "i", ["Î"] = "i",
+    ["ó"] = "o", ["ò"] = "o", ["ô"] = "o", ["õ"] = "o", ["ö"] = "o",
+    ["Ó"] = "o", ["Ò"] = "o", ["Ô"] = "o", ["Õ"] = "o", ["Ö"] = "o",
+    ["ú"] = "u", ["ù"] = "u", ["û"] = "u", ["ü"] = "u", ["Ú"] = "u", ["Ù"] = "u", ["Û"] = "u", ["Ü"] = "u",
+    ["ç"] = "c", ["Ç"] = "c", ["ñ"] = "n", ["Ñ"] = "n",
+}
+
+local function Normalize(s)
+    return (string.lower(tostring(s or "")):gsub("\195[\128-\191]", ACCENTS))
+end
+
+-- todas as palavras da busca precisam aparecer no texto
+local function Words(q)
+    local out = {}
+    for w in string.gmatch(Normalize(q), "%S+") do out[#out + 1] = w end
+    return out
+end
+
+local function HasAll(hay, words)
+    for _, w in ipairs(words) do
+        if not string.find(hay, w, 1, true) then return false end
+    end
+    return true
+end
+
+-- Coleta as opções de uma página percorrendo os controles criados por ela.
+-- Cada opção guarda o caminho até ela (sub-abas e seções) para poder ser aberta depois.
+local SKIP = {
+    DListView = true, DTextEntry = true, DComboBox = true, DVScrollBar = true,
+    DHorizontalScroller = true, DMenu = true, DImage = true, DModelPanel = true,
+}
+local MAX_LABEL = 70
+
+local function DynamicLabel(p)
+    local base = vgui.GetControlTable("DLabel")
+    return p.Think ~= (base and base.Think)
+end
+
+local function Collect(root, out)
+    local function Add(text, panel, ctx, isLabel)
+        text = string.Trim(tostring(text or ""))
+        if text == "" or string.sub(text, 1, 1) == "#" then return end
+        if isLabel and (#text > MAX_LABEL or string.find(text, "\n", 1, true)) then return end
+        out[#out + 1] = { text = text, norm = Normalize(text), panel = panel, crumbs = ctx.crumbs, openers = ctx.openers }
+    end
+
+    local function Extend(ctx, crumb, opener)
+        local crumbs, openers = table.Copy(ctx.crumbs), table.Copy(ctx.openers)
+        crumbs[#crumbs + 1] = crumb
+        openers[#openers + 1] = opener
+        return { crumbs = crumbs, openers = openers }
+    end
+
+    local function Walk(p, ctx)
+        if not IsValid(p) then return end
+        local cls = p.ClassName
+
+        if SKIP[cls] then return end
+
+        if p.hnsSection then
+            local sec = p.hnsSection
+            local inner = Extend(ctx, sec.title, { section = sec })
+            Add(sec.title, sec.box, inner)
+            Walk(sec.body, inner)
+            return
+        end
+
+        if cls == "DPropertySheet" then
+            for _, item in ipairs(p:GetItems()) do
+                local inner = Extend(ctx, item.Name, { sheet = p, tab = item.Tab })
+                Add(item.Name, item.Panel, inner)
+                Walk(item.Panel, inner)
+            end
+            return
+        end
+
+        if cls == "DCheckBoxLabel" or cls == "DNumSlider" then
+            if IsValid(p.Label) then Add(p.Label:GetText(), p, ctx) end
+            return
+        end
+        if cls == "DButton" then Add(p:GetText(), p, ctx); return end
+        if cls == "DLabel" then
+            if not DynamicLabel(p) then Add(p:GetText(), p, ctx, true) end
+            return
+        end
+
+        for _, child in ipairs(p:GetChildren()) do Walk(child, ctx) end
+    end
+
+    Walk(root, { crumbs = {}, openers = {} })
 end
 
 local function ClosePanel()
@@ -771,7 +870,7 @@ local function OpenPanel()
     search:Dock(TOP)
     search:DockMargin(0, 6, 0, 6)
     search:SetTall(UI.Metrics.button)
-    search:SetPlaceholderText("Buscar página...")
+    search:SetPlaceholderText("Buscar página ou opção...")
     search:SetUpdateOnType(true)
 
     local nav = UI.Create("DScrollPanel", side)
@@ -790,22 +889,29 @@ local function OpenPanel()
 
     local pages, current = {}, nil
 
+    -- páginas só são criadas na primeira visita (ou na primeira busca por opções)
+    local function EnsurePage(item)
+        local page = pages[item.id]
+        if IsValid(page) then return page end
+
+        page = item.build(content, frame)
+        if not IsValid(page) then return end
+        page:SetParent(content)
+        page:Dock(FILL)
+        page:SetVisible(false)
+        pages[item.id] = page
+
+        -- os dados do servidor podem ter chegado antes de a página existir
+        if frame.Refresh then frame:Refresh() end
+        if frame.RefreshHealth then frame:RefreshHealth() end
+        return page
+    end
+
     local function Show(item)
         if not item then return end
-        if IsValid(current) then current:SetVisible(false) end
-
-        local page = pages[item.id]
-        if not IsValid(page) then
-            page = item.build(content, frame) -- páginas só são criadas na primeira visita
-            if not IsValid(page) then return end
-            page:SetParent(content)
-            page:Dock(FILL)
-            pages[item.id] = page
-
-            -- os dados do servidor podem ter chegado antes de a página existir
-            if frame.Refresh then frame:Refresh() end
-            if frame.RefreshHealth then frame:RefreshHealth() end
-        end
+        local page = EnsurePage(item)
+        if not IsValid(page) then return end
+        if IsValid(current) and current ~= page then current:SetVisible(false) end
 
         page:SetVisible(true)
         current, activeId = page, item.id
@@ -816,22 +922,137 @@ local function OpenPanel()
         end
     end
 
+    -- ===== Busca por opções =====
+    local function Visible(it) return not it.visible or it.visible() end
+
+    -- cria (escondidas) as páginas que ainda não foram abertas, para poder buscar dentro delas
+    local indexed = false
+    local function SearchOptions(words)
+        if not indexed then
+            indexed = true
+            for _, g in ipairs(groups) do
+                for _, it in ipairs(g.items) do
+                    if not it.noIndex and Visible(it) then
+                        local ok, err = pcall(EnsurePage, it)
+                        if not ok then ErrorNoHalt("[Sherlock HnS] busca do painel: " .. tostring(err) .. "\n") end
+                    end
+                end
+            end
+            if IsValid(current) then current:SetVisible(true) end
+        end
+
+        local results, seen = {}, {}
+        for _, g in ipairs(groups) do
+            for _, it in ipairs(g.items) do
+                local page = pages[it.id]
+                if not it.noIndex and Visible(it) and IsValid(page) then
+                    local found = {}
+                    Collect(page, found)
+                    for _, opt in ipairs(found) do
+                        local key = it.id .. "\0" .. table.concat(opt.crumbs, "\0") .. "\0" .. opt.text
+                        if not seen[key] and HasAll(opt.norm, words) then
+                            seen[key] = true
+                            opt.item = it
+                            results[#results + 1] = opt
+                        end
+                    end
+                end
+            end
+        end
+        return results
+    end
+
+    -- destaque piscando em volta da opção escolhida
+    local flash
+    function frame:PaintOver()
+        if not flash then return end
+        local left = flash.untilT - RealTime()
+        local target = flash.panel
+        if left <= 0 or not IsValid(target) or not target:IsVisible() or pages[flash.item.id] ~= current then
+            flash = nil
+            return
+        end
+
+        local x, y = self:ScreenToLocal(target:LocalToScreen(0, 0))
+        local w, h = target:GetSize()
+        local cx, cy = self:ScreenToLocal(content:LocalToScreen(0, 0))
+        local x0, y0 = math.max(x - 3, cx), math.max(y - 2, cy)
+        local x1 = math.min(x + w + 3, cx + content:GetWide())
+        local y1 = math.min(y + h + 2, cy + content:GetTall())
+        if x1 <= x0 or y1 <= y0 then return end
+
+        local a = math.Clamp(left, 0, 1) * (155 + 100 * math.abs(math.sin(RealTime() * 6)))
+        surface.SetDrawColor(C.accent.r, C.accent.g, C.accent.b, a)
+        surface.DrawOutlinedRect(x0, y0, x1 - x0, y1 - y0, 2)
+    end
+
+    local function Focus(opt)
+        Show(opt.item)
+        for _, o in ipairs(opt.openers) do
+            if o.sheet and IsValid(o.sheet) and o.sheet:GetActiveTab() ~= o.tab then
+                o.sheet:SetActiveTab(o.tab)
+            elseif o.section and IsValid(o.section.body) and not o.section.body:IsVisible() then
+                o.section.head:DoClick()
+            end
+        end
+
+        -- espera as seções recém-abertas ganharem altura antes de rolar
+        timer.Simple(0.15, function()
+            local target = opt.panel
+            if not IsValid(target) then return end
+            local p = target:GetParent()
+            while IsValid(p) and p ~= content do
+                if p.ClassName == "DScrollPanel" then
+                    p:ScrollToChild(target)
+                    break
+                end
+                p = p:GetParent()
+            end
+            flash = { panel = target, item = opt.item, untilT = RealTime() + 2.5 }
+        end)
+    end
+
     -- ===== Lista de navegação (com filtro) =====
-    local function Matches(it, q)
-        if q == "" then return true end
-        local hay = string.lower(it.label .. " " .. it.group .. " " .. (it.keys or ""))
-        return string.find(hay, q, 1, true) ~= nil
+    local MAX_RESULTS = 40
+
+    local function Matches(it, words)
+        return HasAll(Normalize(it.label .. " " .. it.group .. " " .. (it.keys or "")), words)
+    end
+
+    local function OptionButton(opt)
+        local crumbs = { opt.item.label }
+        for _, c in ipairs(opt.crumbs) do
+            if c ~= opt.text then crumbs[#crumbs + 1] = c end
+        end
+        local where = table.concat(crumbs, " › ")
+
+        local b = UI.Create("DButton", nav)
+        b:Dock(TOP)
+        b:DockMargin(0, 1, 4, 0)
+        b:SetTall(UI.Metrics.button + 14)
+        b:SetText("")
+        b:SetTooltip(opt.text .. "\n" .. opt.item.group .. " › " .. where)
+        b.DoClick = function() Focus(opt) end
+        b.Paint = function(self, w, h)
+            if self:IsHovered() then draw.RoundedBox(4, 0, 0, w, h, C.border) end
+            local f, small = UI.Font(16), UI.Font(13)
+            draw.SimpleText(UI.Fit(opt.text, f, w - 20), f, 10, h / 2 - 1, C.text,
+                TEXT_ALIGN_LEFT, TEXT_ALIGN_BOTTOM)
+            draw.SimpleText(UI.Fit(where, small, w - 20), small, 10, h / 2 + 1, C.muted,
+                TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+            return true
+        end
     end
 
     local function Rebuild()
         nav:Clear()
-        local q = string.lower(string.Trim(search:GetValue() or ""))
+        local words = Words(string.Trim(search:GetValue() or ""))
         local first
 
         for _, g in ipairs(groups) do
             local shown = {}
             for _, it in ipairs(g.items) do
-                if (not it.visible or it.visible()) and Matches(it, q) then shown[#shown + 1] = it end
+                if Visible(it) and Matches(it, words) then shown[#shown + 1] = it end
             end
 
             if #shown > 0 then
@@ -844,7 +1065,7 @@ local function OpenPanel()
                 head:SetText(string.upper(g.title))
 
                 for _, it in ipairs(shown) do
-                    first = first or it
+                    first = first or function() Show(it) end
                     local mat = Icon(it.icon)
 
                     local b = UI.Create("DButton", nav)
@@ -875,13 +1096,41 @@ local function OpenPanel()
                 end
             end
         end
+
+        -- opções dentro das páginas
+        if #words > 0 then
+            local results = SearchOptions(words)
+
+            local head = UI.Create("DLabel", nav)
+            head:Dock(TOP)
+            head:DockMargin(6, 10, 0, 2)
+            head:SetTall(16)
+            head:SetFont("DermaDefaultBold")
+            head:SetTextColor(C.muted)
+            head:SetText(#results > 0 and ("OPÇÕES (" .. #results .. ")") or "OPÇÕES — nenhuma encontrada")
+
+            for i = 1, math.min(#results, MAX_RESULTS) do
+                local opt = results[i]
+                first = first or function() Focus(opt) end
+                OptionButton(opt)
+            end
+
+            if #results > MAX_RESULTS then
+                local more = UI.Create("DLabel", nav)
+                more:Dock(TOP)
+                more:DockMargin(10, 4, 0, 0)
+                more:SetTall(16)
+                more:SetTextColor(C.muted)
+                more:SetText("+" .. (#results - MAX_RESULTS) .. " — refine a busca")
+            end
+        end
         return first
     end
 
     search.OnValueChange = function() Rebuild() end
     search.OnEnter = function()
         local first = Rebuild()
-        if first then Show(first) end
+        if first then first() end
     end
 
     Rebuild()
