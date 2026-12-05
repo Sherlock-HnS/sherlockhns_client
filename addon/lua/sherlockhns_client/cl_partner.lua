@@ -325,7 +325,9 @@ function P.BuildTab(parent, ui)
         end
     end
     FillThemes()
-    hook.Add("SherlockHNS_ExclusiveUpdated", theme, FillThemes)
+    -- hook com painel como id chama fn(painel, ...): sem o wrapper, o painel
+    -- chegaria como `force` e a lista seria refeita (fechando o menu) a cada 5s
+    hook.Add("SherlockHNS_ExclusiveUpdated", theme, function() FillThemes() end)
     local nextPartnerCheck, wasPartner = 0, P.IsPartner(lp)
     function theme:Think()
         if CurTime() < nextPartnerCheck then return end
