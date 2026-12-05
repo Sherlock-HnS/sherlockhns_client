@@ -5,9 +5,8 @@ local SH       = SherlockHNS
 local UI       = SH.UI
 local C        = UI.Colors
 
-local COL_WARN = Color(255, 80, 70)
-local COL_LMS  = Color(255, 200, 60)
-local COL_BG   = Color(15, 15, 20, 225)
+local COL_WARN = C.danger
+local COL_LMS  = C.lms
 
 -- Bundled Help Me font. Linux resolves custom fonts by the filename.
 local TIMER_FAMILY = system.IsLinux() and "helpme" or "Help Me"
@@ -48,10 +47,9 @@ local function TotalFor(state, left)
     return math.max(left, 1)
 end
 
+-- Mesma caixa de todas as HUDs (cl_ui.lua): fundo translúcido + filete colorido.
 local function Pill(x, y, w, h, border)
-    draw.RoundedBox(UI.Unit(10), x, y, w, h, COL_BG)
-    surface.SetDrawColor(border.r, border.g, border.b, 90)
-    surface.DrawOutlinedRect(x, y, w, h, 1)
+    UI.DrawHUDBox(x, y, w, h, border)
 end
 
 -- Pill atual do jogador (Parakeets pill base), ou nil se não estiver transformado.
@@ -104,11 +102,11 @@ local function DrawKillers(state, tx, ty, th)
             textX = textX + rowH
         end
         local avail = tx + w - U(12) - textX
-        local col = ply:Alive() and color_white or Color(150, 150, 150)
+        local col = ply:Alive() and C.text or C.subtle
         draw.SimpleText(UI.Fit(ply:Nick(), nameFont, avail), nameFont, textX, ry + U(2),
             col, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
         draw.SimpleText(UI.Fit(label or "Sem pill", pillFont, avail), pillFont, textX, ry + U(17),
-            Color(200, 200, 200), TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+            C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
     end
 end
 
@@ -134,7 +132,7 @@ hook.Add("HUDPaint", "SherlockHnS_RoundHUD", function()
     local hasTimer = endAt > 0
     local accent   = (state == ROUND_LMS) and COL_LMS or C.accent
     local warn     = hasTimer and left <= 10 and (state == ROUND_ACTIVE or state == ROUND_LMS or state == ROUND_PREP)
-    local timeCol  = warn and ColorAlpha(COL_WARN, 190 + 65 * math.sin(now * 10)) or color_white
+    local timeCol  = warn and ColorAlpha(COL_WARN, 190 + 65 * math.sin(now * 10)) or C.text
 
     local cx       = ScrW() / 2
     local y        = UI.HUDY("round")
@@ -168,13 +166,8 @@ hook.Add("HUDPaint", "SherlockHnS_RoundHUD", function()
 
         -- barra de progresso (esvazia conforme o tempo passa)
         local bx, by, bw, bh = x + U(14), y + h - U(10), w - U(28), U(4)
-        surface.SetDrawColor(255, 255, 255, 25)
-        surface.DrawRect(bx, by, bw, bh)
-
         local frac = math.Clamp(left / total, 0, 1)
-        local bc = warn and COL_WARN or accent
-        surface.SetDrawColor(bc.r, bc.g, bc.b, 255)
-        surface.DrawRect(bx, by, bw * frac, bh)
+        UI.DrawProgress(bx, by, bw, bh, frac, warn and COL_WARN or accent)
     end
 
     -- linha extra: vencedor ou último runner
@@ -208,10 +201,9 @@ hook.Add("HUDPaint", "SherlockHnS_RoundHUD", function()
             Pill(bx, by, bw, bh, COL_WARN)
 
             local frac = math.Clamp(jugger:Health() / math.max(1, jugger:GetMaxHealth()), 0, 1)
-            surface.SetDrawColor(COL_WARN.r, COL_WARN.g, COL_WARN.b, 230)
-            surface.DrawRect(bx + U(4), by + U(4), (bw - U(8)) * frac, bh - U(8))
+            UI.DrawProgress(bx + U(6), by + U(6), bw - U(12), bh - U(12), frac, COL_WARN)
             draw.SimpleText("JUGGERNAUT  " .. math.floor(frac * 100) .. "%", UI.Font(13, 800), cx, by + bh / 2,
-                color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                C.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
         end
     end
 end)

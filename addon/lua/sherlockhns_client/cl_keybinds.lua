@@ -157,8 +157,9 @@ function K.BuildPanel(scroll, ui)
         row:DockMargin(0, 0, UU(MM.scrollbar), UU(MM.gap))
 
         function row:Paint(w, h)
-            draw.RoundedBox(6, 0, 0, w, h, Color(255, 255, 255, 10))
-            draw.SimpleText(SherlockHNS.UI.Fit(def.label, F(18), w - UU(410)), F(18), UU(14), h / 2, color_white,
+            local UI = SherlockHNS.UI
+            UI.DrawBox(0, 0, w, h, UI.Colors.surface, UI.Colors.border, UI.R("sm"))
+            draw.SimpleText(UI.Fit(def.label, F(16, 600), w - UU(410)), F(16, 600), UU(14), h / 2, UI.Colors.text,
                 TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
         end
 
@@ -168,6 +169,7 @@ function K.BuildPanel(scroll, ui)
         reset:SetWide(UU(MM.side))
         reset:SetFont(F(16))
         reset:SetText("Padrão")
+        SherlockHNS.UI.SetVariant(reset, "ghost")
         reset.DoClick = function() K.Set(def.id, def.default) end
 
         local clear = SherlockHNS.UI.Create("DButton", row)
@@ -176,13 +178,15 @@ function K.BuildPanel(scroll, ui)
         clear:SetWide(UU(MM.side))
         clear:SetFont(F(16))
         clear:SetText("Limpar")
+        SherlockHNS.UI.SetVariant(clear, "ghost")
         clear.DoClick = function() K.Set(def.id, 0) end
 
         local b = SherlockHNS.UI.Create("DBinder", row)
         b:Dock(RIGHT)
         b:DockMargin(UU(6), UU(6), 0, UU(6))
         b:SetWide(UU(140))
-        b:SetFont(F(16))
+        b:SetFont(F(16, 700))
+        b:SetTextColor(SherlockHNS.UI.Colors.accent)
         K.Binders[b] = true
 
         local loading = true

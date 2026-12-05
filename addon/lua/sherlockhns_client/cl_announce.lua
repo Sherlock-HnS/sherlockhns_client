@@ -1,5 +1,4 @@
 -- Anúncios (cliente): mostra título + subtítulo no topo da tela.
--- Visual provisório.
 
 local cur -- { title, subtitle, born, endAt }
 
@@ -21,14 +20,30 @@ hook.Add("HUDPaint", "SherlockHNS_Announce", function()
     end
 
     local a = math.min(1, (now - cur.born) / 0.4) * math.min(1, (cur.endAt - now) / 0.6)
-    local x, y = ScrW() / 2, SherlockHNS.UI.HUDY("announce")
+    local UI, C = SherlockHNS.UI, SherlockHNS.UI.Colors
+    local U = UI.Unit
+    local x, y = ScrW() / 2, UI.HUDY("announce")
 
-    draw.SimpleTextOutlined(SherlockHNS.UI.Fit(cur.title, "DermaLarge", ScrW() - 32), "DermaLarge", x, y,
-        ColorAlpha(color_white, 255 * a),
-        TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, 1, ColorAlpha(color_black, 255 * a))
-    if cur.subtitle ~= "" then
-        draw.SimpleTextOutlined(SherlockHNS.UI.Fit(cur.subtitle, "Trebuchet24", ScrW() - 32), "Trebuchet24", x, y + 36,
-            ColorAlpha(Color(200, 200, 200), 255 * a),
-            TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP, 1, ColorAlpha(color_black, 255 * a))
+    -- Caixa no mesmo estilo das demais HUDs: rótulo, título em fonte de títulos e subtítulo.
+    local title, sub = UI.Display(UI.Type.heading), UI.Font(UI.Type.body)
+    local maxW = math.min(U(760), ScrW() - 32)
+    local pad = UI.S("lg")
+    local titleText = UI.Fit(cur.title, title, maxW - pad * 2)
+    local subText = cur.subtitle ~= "" and UI.Fit(cur.subtitle, sub, maxW - pad * 2) or nil
+    surface.SetFont(title)
+    local tw = surface.GetTextSize(titleText)
+    surface.SetFont(sub)
+    local sw = subText and surface.GetTextSize(subText) or 0
+    local w = math.min(maxW, math.max(tw, sw, U(220)) + pad * 2)
+    local h = U(subText and 82 or 60)
+    local bx = x - w / 2
+
+    surface.SetAlphaMultiplier(a)
+    UI.DrawHUDBox(bx, y, w, h)
+    UI.DrawLabel("AVISO", x, y + U(8), C.accent, TEXT_ALIGN_CENTER)
+    draw.SimpleText(titleText, title, x, y + U(24), C.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+    if subText then
+        draw.SimpleText(subText, sub, x, y + h - U(10), C.muted, TEXT_ALIGN_CENTER, TEXT_ALIGN_BOTTOM)
     end
+    surface.SetAlphaMultiplier(1)
 end)

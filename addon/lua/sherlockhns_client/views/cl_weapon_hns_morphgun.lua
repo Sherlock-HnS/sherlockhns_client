@@ -39,15 +39,16 @@ function SWEP:OpenMenu()
         net.SendToServer()
     end
 
-    frame = vgui.Create("DFrame")
+    local UI = SherlockHNS.UI
+    frame = UI.Create("DFrame")
     frame:SetTitle("Morph Gun")
-    frame:SetSize(420, 550)
-    frame:Center()
+    UI.Window(frame, 460, 600, 80)
     frame:MakePopup()
 
-    local combo = vgui.Create("DComboBox", frame)
+    local combo = UI.Create("DComboBox", frame)
     combo:Dock(TOP)
     combo:DockMargin(0, 0, 0, 6)
+    combo:SetTall(30)
     for id = 0, 3 do combo:AddChoice(MODES[id], id, id == curMode) end
     combo.OnSelect = function(_, _, _, data)
         curMode = data
@@ -55,28 +56,31 @@ function SWEP:OpenMenu()
     end
 
     -- time aplicado junto com a pill (modos "Pill específica" e "Pill aleatória")
-    local teamCombo = vgui.Create("DComboBox", frame)
+    local teamCombo = UI.Create("DComboBox", frame)
     teamCombo:Dock(TOP)
     teamCombo:DockMargin(0, 0, 0, 6)
+    teamCombo:SetTall(30)
     for id = 0, TEAM_COUNT - 1 do teamCombo:AddChoice("Time: " .. TEAMS[id], id, id == curTeam) end
     teamCombo.OnSelect = function(_, _, _, data)
         curTeam = data
         Push()
     end
 
-    local current = vgui.Create("DLabel", frame)
+    local current = UI.Create("DLabel", frame)
     current:Dock(TOP)
     current:DockMargin(0, 0, 0, 6)
-    current:SetTall(18)
-    current:SetFont("DermaDefaultBold")
+    current:SetTall(22)
+    current:SetFont(UI.Font(15, 700))
+    current:SetTextColor(UI.Colors.accent)
     current:SetText("Pill escolhida: " .. (curPill ~= "" and PillLabel(curPill) or "nenhuma"))
 
-    local search = vgui.Create("DTextEntry", frame)
+    local search = UI.Create("DTextEntry", frame)
     search:Dock(TOP)
     search:DockMargin(0, 0, 0, 6)
+    search:SetTall(30)
     search:SetPlaceholderText("Buscar pill...")
 
-    local list = vgui.Create("DListView", frame)
+    local list = UI.Create("DListView", frame)
     list:Dock(FILL)
     list:SetMultiSelect(false)
     list:AddColumn("Pill")
@@ -107,16 +111,14 @@ function SWEP:DrawHUD()
     local sw, sh = ScrW(), ScrH()
     local mode, pill, teamSel = self:GetMorphMode(), self:GetMorphPill(), self:GetMorphTeam()
 
-    local txt = "MORPH GUN  |  Modo: " .. (MODES[mode] or "?")
+    local txt = "MORPH GUN  ·  " .. (MODES[mode] or "?")
     if mode == 0 then
-        txt = txt .. "  |  Pill: " .. (pill ~= "" and PillLabel(pill) or "nenhuma")
+        txt = txt .. "  ·  " .. (pill ~= "" and PillLabel(pill) or "nenhuma pill")
     end
     if mode == 0 or mode == 1 then
-        txt = txt .. "  |  " .. (TEAMS[teamSel] or "?")
+        txt = txt .. "  ·  " .. (TEAMS[teamSel] or "?")
     end
 
-    draw.SimpleTextOutlined(txt, "DermaDefaultBold", sw / 2, sh - 110, Color(120, 200, 255),
-        TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
-    draw.SimpleTextOutlined("M1: aplicar  |  Shift+M1: em si  |  M2: menu  |  R: modo  |  Shift+R: time",
-        "DermaDefault", sw / 2, sh - 88, Color(200, 200, 200), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+    SherlockHNS.UI.DrawToolHUD(txt, "M1 aplicar  ·  Shift+M1 em si  ·  M2 menu  ·  R modo  ·  Shift+R time",
+        SherlockHNS.UI.Colors.info)
 end

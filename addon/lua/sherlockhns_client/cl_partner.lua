@@ -4,8 +4,10 @@
 local P       = SherlockHNS.Partner
 local ACT     = P.ACT
 
-local COL_OK  = Color(90, 220, 120)
-local COL_BAD = Color(230, 80, 80)
+local UI      = SherlockHNS.UI
+local C       = UI.Colors
+local COL_OK  = C.success
+local COL_BAD = C.danger
 
 local last    = { ok = true, msg = "", at = -100 }
 
@@ -45,7 +47,7 @@ local catalogPanel
 
 -- Músicas exclusivas levam uma estrela amarela na frente do nome.
 local STAR       = "★ "
-local STAR_COLOR = Color(255, 210, 40)
+local STAR_COLOR = C.gold
 
 local function Starred(text) return string.sub(text, 1, #STAR) == STAR end
 
@@ -83,10 +85,10 @@ local function BuildCharacter(parent, ui)
     bar:SetTrapInside(true)
     bar:SetSlideX(0)
     bar.Paint = function(_, w, h)
-        draw.RoundedBox(U(4), 0, h / 4, w, h / 2, Color(48, 48, 53))
+        draw.RoundedBox(UI.R("sm"), 0, h / 4, w, h / 2, C.surface)
     end
-    bar.Knob.Paint = function(_, w, h)
-        draw.RoundedBox(U(4), 0, 0, w, h, ui.accent)
+    bar.Knob.Paint = function(self, w, h)
+        draw.RoundedBox(UI.R("sm"), 0, h / 4, w, h / 2, (self:IsHovered() or self.Depressed) and C.accentHi or C.accent)
     end
     local function scroll(x)
         grid:SetPos(-math.Round(math.max(0, grid:GetWide() - strip:GetWide()) * x), 0)
@@ -139,33 +141,34 @@ local function BuildCharacter(parent, ui)
                 pic:SetPos(math.floor((cardW - pw) / 2), inset + math.floor((picture - ph) / 2))
                 pic:SetMouseInputEnabled(false)
             end
-            local font = F(19)
+            local font = F(15, 600)
             local captionText = SherlockHNS.UI.Fit(label, font, cardW - 2 * inset)
             card.Paint = function(btn, w, h)
                 local current = mainPill:GetString()
                 local usable = allowed[current] and not SherlockHNS.Exclusive.PillLocked(current)
                 local active = id == (usable and current or "")
-                draw.RoundedBox(U(4), 0, 0, w, h, btn:IsHovered() and Color(48, 48, 53) or Color(32, 32, 37))
+                UI.DrawBox(0, 0, w, h, btn:IsHovered() and C.raised or C.surface,
+                    active and C.accent or C.border, UI.R("md"))
                 if active then
-                    surface.SetDrawColor(ui.accent)
-                    surface.DrawOutlinedRect(0, 0, w, h, U(2))
+                    surface.SetDrawColor(C.accent)
+                    surface.DrawOutlinedRect(0, 0, w, h, 2)
                 end
                 if id == "" then
-                    draw.SimpleText("?", F(42), w / 2, inset + picture / 2, ui.accent, TEXT_ALIGN_CENTER,
+                    draw.SimpleText("?", UI.Display(42), w / 2, inset + picture / 2, ui.accent, TEXT_ALIGN_CENTER,
                         TEXT_ALIGN_CENTER)
                 end
                 draw.SimpleText(captionText, font, w / 2, h - caption / 2,
-                    active and ui.accent or color_white, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
+                    active and ui.accent or C.text, TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
             end
             -- selo de exclusiva; para quem não é partner o card fica escurecido
             card.PaintOver = function(_, w, h)
                 if not SherlockHNS.Exclusive.Pills[id] then return end
                 if SherlockHNS.Exclusive.PillLocked(id) then
-                    draw.RoundedBox(U(4), 0, 0, w, h, Color(0, 0, 0, 165))
+                    draw.RoundedBox(UI.R("md"), 0, 0, w, h, Color(0, 0, 0, 165))
                 end
-                local badge = F(15)
-                draw.RoundedBox(U(3), inset, inset, w - 2 * inset, U(22), Color(20, 20, 24, 230))
-                draw.SimpleText("★ SÓ PARTNER", badge, w / 2, inset + U(11), ui.accent,
+                local badge = UI.Font(UI.Type.caption, 800)
+                draw.RoundedBox(UI.R("sm"), inset, inset, w - 2 * inset, U(22), C.header)
+                draw.SimpleText("★ SÓ PARTNER", badge, w / 2, inset + U(11), C.gold,
                     TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER)
             end
             card.DoClick = function()
@@ -226,7 +229,7 @@ function P.BuildTab(parent, ui)
         l:Dock(TOP)
         l:DockMargin(0, 0, UU(16), UU(6))
         l:SetTall(UU(26))
-        l:SetFont(F(17, 500))
+        l:SetFont(F(16))
         l:SetTextColor(ui.dim)
         l:SetWrap(true)
         l:SetAutoStretchVertical(true)
@@ -248,7 +251,7 @@ function P.BuildTab(parent, ui)
                 self.txt = txt
                 self:SetText(txt)
             end
-            self:SetTextColor(col or color_white)
+            self:SetTextColor(col or C.text)
         end
     end
 
@@ -294,7 +297,7 @@ function P.BuildTab(parent, ui)
     theme:Dock(TOP)
     theme:DockMargin(0, 0, UU(16), 0)
     theme:SetTall(UU(40))
-    theme:SetFont(F(22))
+    theme:SetFont(F(17, 600))
     theme:SetSortItems(false)
     local Exclusive = SherlockHNS.Exclusive
     -- refeita quando o admin muda os exclusivos (e quando o status de partner muda)
@@ -340,7 +343,7 @@ function P.BuildTab(parent, ui)
 
     function theme:OnMenuOpened(menu)
         local width, rowH = self:GetWide(), UU(35)
-        local font, colors = F(20), SherlockHNS.UI.Colors
+        local font, colors = F(16, 600), SherlockHNS.UI.Colors
         local selected = self:GetText()
         menu:SetMaxHeight(math.min(rowH * 8, math.floor(ScrH() * .42)))
         for _, option in ipairs(menu:GetCanvas():GetChildren()) do
@@ -385,10 +388,9 @@ function P.BuildTab(parent, ui)
         local starred = Starred(value)
         self:SetTextColor(starred and HIDDEN or SherlockHNS.UI.Colors.text)
         if not starred then return end
-        local font = F(22)
+        local font = F(17, 600)
         local shown = SherlockHNS.UI.Fit(value, font, w - UU(56))
-        surface.SetFont(font)
-        DrawStarred(shown, font, (w - surface.GetTextSize(shown)) / 2, h / 2, SherlockHNS.UI.Colors.text)
+        DrawStarred(shown, font, UI.S("sm"), h / 2, SherlockHNS.UI.Colors.text)
     end
 
     theme.OnSelect = function(_, _, _, id)
@@ -407,17 +409,17 @@ function P.BuildTab(parent, ui)
     Exclusive.Request()
 
     -- resposta do servidor (código, revive, fila)
-    Live(F(18), function()
+    Live(F(16, 700), function()
         if CurTime() - last.at > 8 then return "" end
         return last.msg, last.ok and COL_OK or COL_BAD
     end)
 
     -- ===== Revives =====
     Section("revives", "Revives", true)
-    Live(F(22), function()
+    Live(UI.Display(22), function()
         return ("Revives: %d / %d"):format(P.GetRevives(lp), P.MaxRevives)
     end)
-    Live(F(17, 500), function()
+    Live(F(16), function()
         if not P.Toggle("PtReviveOn") then return "Os revives estão desativados no momento.", COL_BAD end
         local t = ("Use depois de morrer como runner (até %d por rodada)."):format(P.Num("PtReviveRound"))
         local cd, win = P.Num("PtReviveCd"), P.Num("PtReviveWindow")
@@ -431,7 +433,7 @@ function P.BuildTab(parent, ui)
 
     -- ===== Doar revives =====
     Section("donate", "Doar revives", false)
-    Live(F(17, 500), function()
+    Live(F(16), function()
         if not P.Toggle("PtDonateOn") then return "A doação de revives está desativada no momento.", COL_BAD end
         return "Transfira revives do seu saldo para qualquer jogador online. A doação não pode ser desfeita.", ui.dim
     end)
@@ -520,7 +522,7 @@ function P.BuildTab(parent, ui)
     entry:Dock(TOP)
     entry:DockMargin(0, 0, UU(16), UU(6))
     entry:SetTall(UU(38))
-    entry:SetFont(F(18))
+    entry:SetFont(F(16))
     entry:SetPlaceholderText("Digite o código")
     entry:SetMaximumCharCount(P.CodeMaxLen)
 
@@ -554,7 +556,7 @@ function P.BuildTab(parent, ui)
 
     -- ===== Partner =====
     Section("partner", "Partner e fila de killer", true)
-    Live(F(20), function()
+    Live(F(17, 700), function()
         if not P.IsPartner(lp) then return "Você não é partner.", ui.dim end
 
         local exp = lp:GetNWInt("hns_partner_exp", 0)
@@ -563,7 +565,7 @@ function P.BuildTab(parent, ui)
         end
         return "Você é partner.", COL_OK
     end)
-    Live(F(17, 500), function()
+    Live(F(16), function()
         local n = P.Num("PtDaily")
         if not P.Toggle("PtDailyOn") or n <= 0 then
             return "Partners podem escolher quando serão o killer.", ui.dim
@@ -580,7 +582,7 @@ function P.BuildTab(parent, ui)
         if P.GetKillerWait(lp) > 0 then P.LeaveQueue() else P.QueueKiller() end
     end, function() return P.IsPartner(lp) and P.Toggle("PtKillerOn") end)
 
-    Live(F(17, 500), function()
+    Live(F(16), function()
         local w = P.GetKillerWait(lp)
         if w <= 0 then return "" end
         if w == 1 then return "Você será o killer na próxima partida.", ui.accent end

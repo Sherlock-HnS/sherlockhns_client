@@ -23,7 +23,7 @@ net={Receive=function(id,f) receivers[id]=f end,ReadUInt=Read,ReadFloat=Read,Rea
  Start=function() end,SendToServer=function() requests=requests+1 end}
 local methods={}
 for _,name in ipairs({'SetTitle','ShowCloseButton','SetDraggable','SetSizable','MakePopup','SetKeyboardInputEnabled',
- 'SetMouseInputEnabled','SetTextColor','SetWrap','SetHideButtons','SetFont','SetAlpha'}) do methods[name]=function() end end
+ 'SetMouseInputEnabled','SetSkin','SetTextColor','SetWrap','SetHideButtons','SetFont','SetAlpha'}) do methods[name]=function() end end
 function methods:SetPos(x,y) self.x=x;self.y=y end
 function methods:SetSize(w,h) self.w=w;self.h=h end
 function methods:SetTall(h) self.h=h end
@@ -48,7 +48,11 @@ for _,name in ipairs({'SetDrawColor','DrawRect','DrawOutlinedRect','DrawPoly','D
 draw={NoTexture=function() end,RoundedBox=function() end,SimpleText=function(t,f,x,y,c,align)
  texts[#texts+1]={text=t,font=f,x=x,y=y,align=align}
 end}
-SherlockHNS={UI={Window=function() end,Fit=function(t) return t end,FontPixels=function(size)
+SherlockHNS={UI={Window=function() end,Fit=function(t) return t end,
+ Colors={text=Color(236,236,240),muted=Color(160,160,170),runner=Color(96,170,240),killer=Color(226,76,68),
+  overlay=Color(8,8,10,225),surface=Color(30,30,35),border=Color(62,62,70),raised=Color(42,42,48)},
+ DisplayFamily=function() return 'VCR OSD Mono' end,R=function() return 6 end,
+ DrawBox=function() end,DrawPanel=function() end,FontPixels=function(size)
  local f='font'..size;fonts[f]=size;return f
 end}}
 dofile('addon/lua/sherlockhns_client/cl_results.lua')

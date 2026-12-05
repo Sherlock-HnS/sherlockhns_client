@@ -26,7 +26,8 @@ local activeFont
 surface={SetFont=function(f) activeFont=f end,GetTextSize=function(t) return #t*fonts[activeFont].size*.5,fonts[activeFont].size end,
  SetDrawColor=function() end,DrawRect=function() end,DrawOutlinedRect=function() end}
 draw={RoundedBox=function() end,SimpleText=function(t,f,x,y,c) calls[#calls+1]={text=t,font=f,x=x,y=y,color=c} end}
-local UI={Colors={accent=Color(210,168,40)},Unit=function(v) return math.max(1,math.Round(v*math.min(width/1920,height/1080))) end,
+local UI={Colors={accent=Color(210,168,40),danger=Color(226,76,68),lms=Color(255,204,72),text=Color(236,236,240),muted=Color(160,160,170),subtle=Color(112,112,122)},
+ DrawHUDBox=function() end,DrawProgress=function() end,Unit=function(v) return math.max(1,math.Round(v*math.min(width/1920,height/1080))) end,
  GameplayVisible=function() return true end,HUDY=function() return 20 end,Fit=function(t) return t end,
  Font=function() return 'default' end,FontPixels=function(size,weight,family)
   local id=family..size; fonts[id]={size=size,family=family};return id

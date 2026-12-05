@@ -3,7 +3,7 @@
 
 local SH  = SherlockHNS
 local FF  = SH.ForceField
-local COL = Color(80, 190, 255)
+local COL = SherlockHNS.UI.Colors.info
 
 local function U(v) return SH.UI.Unit(v) end
 
@@ -54,14 +54,5 @@ hook.Add("HUDPaint", "SherlockHNS_ForceFieldHUD", function()
     local total = math.max(0.1, lp:GetNWFloat("hns_ff_total", FF.Num("FfTime")))
     local frac = math.Clamp(left / total, 0, 1)
 
-    local cx, y = ScrW() / 2, ScrH() - U(200)
-    local bw, bh = math.min(U(260), ScrW() - 32), U(6)
-
-    draw.SimpleTextOutlined(("FORCE FIELD  %.1fs"):format(left), SH.UI.Font(18, 800), cx, y, COL,
-        TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
-
-    surface.SetDrawColor(0, 0, 0, 180)
-    surface.DrawRect(cx - bw / 2 - 2, y + U(14) - 2, bw + 4, bh + 4)
-    surface.SetDrawColor(COL)
-    surface.DrawRect(cx - bw / 2, y + U(14), bw * frac, bh)
+    SH.UI.DrawStatus(ScrW() / 2, ScrH() - U(200), "FORCE FIELD", ("%.1fs"):format(left), frac, SH.UI.Colors.info)
 end)

@@ -107,14 +107,14 @@ end
 
 local function EditRecord(r)
     local isBan = r.k == K.BAN
-    local frame = vgui.Create("DFrame")
+    local frame = SherlockHNS.UI.Create("DFrame")
     frame:SetTitle(("Editar %s #%d"):format(MOD.KindName[r.k] or "?", r.i))
-    frame:SetSize(460, isBan and 280 or 200)
+    frame:SetSize(480, isBan and 330 or 240)
     frame:Center()
     frame:MakePopup()
 
     local function Entry(ph, val, max)
-        local e = vgui.Create("DTextEntry", frame)
+        local e = SherlockHNS.UI.Create("DTextEntry", frame)
         e:Dock(TOP)
         e:DockMargin(0, 6, 0, 0)
         e:SetPlaceholderText(ph)
@@ -128,19 +128,19 @@ local function EditRecord(r)
 
     local duration, fromNow
     if isBan then
-        local row = vgui.Create("DPanel", frame)
+        local row = SherlockHNS.UI.Create("DPanel", frame)
         row:Dock(TOP)
         row:DockMargin(0, 6, 0, 0)
-        row:SetTall(24)
+        row:SetTall(28)
         row:SetPaintBackground(false)
 
-        duration = vgui.Create("DComboBox", row)
+        duration = SherlockHNS.UI.Create("DComboBox", row)
         duration:Dock(LEFT)
         duration:SetWide(210)
         duration:AddChoice("Manter duração atual", false, true)
         for _, d in ipairs(DURATIONS) do duration:AddChoice("Nova duração: " .. d[1], d[2]) end
 
-        local info = vgui.Create("DLabel", frame)
+        local info = SherlockHNS.UI.Create("DLabel", frame)
         info:Dock(TOP)
         info:DockMargin(0, 6, 0, 0)
         info:SetTall(36)
@@ -149,17 +149,18 @@ local function EditRecord(r)
             "aplicado (%s)."):format(Expires(r.x), r.x == 0 and "permanente" or MOD.FormatDuration(TotalMinutes(r) * 60),
             When(r.c)))
 
-        fromNow = vgui.Create("DCheckBoxLabel", frame)
+        fromNow = SherlockHNS.UI.Create("DCheckBoxLabel", frame)
         fromNow:Dock(TOP)
         fromNow:DockMargin(0, 4, 0, 0)
         fromNow:SetText("Contar a nova duração a partir de agora")
-        fromNow:SetTextColor(color_white)
+        fromNow:SetTextColor(SherlockHNS.UI.Colors.text)
     end
 
-    local ok = vgui.Create("DButton", frame)
+    local ok = SherlockHNS.UI.Create("DButton", frame)
     ok:Dock(BOTTOM)
     ok:SetTall(SherlockHNS.UI.Metrics.button)
     ok:SetText("Salvar")
+    SherlockHNS.UI.SetVariant(ok, "primary")
     ok.DoClick = function()
         local why = string.Trim(reason:GetValue())
         if (utf8.len(why) or 0) < 3 then
@@ -270,7 +271,7 @@ local function BuildPlayers(parent)
     local title = SherlockHNS.UI.Create("DLabel", right)
     title:Dock(TOP)
     title:SetTall(22)
-    title:SetFont("DermaDefaultBold")
+    title:SetFont(SherlockHNS.UI.Font(17, 700))
     title:SetText("Selecione um jogador")
 
     local reason = SherlockHNS.UI.Create("DTextEntry", right)
@@ -493,7 +494,7 @@ function SherlockHNS.Mod.OpenFile(id, name)
     end
     if IsValid(fileWin) then fileWin:Remove() end
 
-    local frame = vgui.Create("DFrame")
+    local frame = SherlockHNS.UI.Create("DFrame")
     fileWin = frame
     frame:SetTitle(("Ficha: %s (%s)"):format(name or "?", id))
     frame:SetSize(math.min(ScrW() - 40, 860), math.min(ScrH() - 40, 520))
@@ -504,13 +505,13 @@ function SherlockHNS.Mod.OpenFile(id, name)
     local btns = Row(frame)
     local actions = Row(frame, BOTTOM)
 
-    local reason = vgui.Create("DTextEntry", frame)
+    local reason = SherlockHNS.UI.Create("DTextEntry", frame)
     reason:Dock(BOTTOM)
     reason:DockMargin(0, 6, 0, 0)
     reason:SetPlaceholderText("Motivo (obrigatório para warn / kick / ban)")
     reason:SetMaximumCharCount(MOD.MaxReason)
 
-    local evidence = vgui.Create("DTextEntry", frame)
+    local evidence = SherlockHNS.UI.Create("DTextEntry", frame)
     evidence:Dock(BOTTOM)
     evidence:DockMargin(0, 6, 0, 0)
     evidence:SetPlaceholderText("Prova: link do Discord (opcional)")
@@ -523,7 +524,7 @@ function SherlockHNS.Mod.OpenFile(id, name)
         notification.AddLegacy("SteamID64 copiado.", NOTIFY_GENERIC, 2)
     end)
 
-    local duration = vgui.Create("DComboBox", actions)
+    local duration = SherlockHNS.UI.Create("DComboBox", actions)
     duration:Dock(LEFT)
     duration:SetWide(130)
     duration:DockMargin(0, 0, 8, 0)

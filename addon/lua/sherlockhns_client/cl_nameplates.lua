@@ -17,13 +17,13 @@ local cvEnabled  = CreateClientConVar("hns_nameplate", "1", true, false,
 local cvDistance = CreateClientConVar("hns_nameplate_distance", "450", true, false,
     "Distância máxima (unidades) para a nameplate aparecer.", 50, 3000)
 
-local COL_BG     = Color(14, 14, 18)
-local COL_NAME   = Color(255, 255, 255)
+local COL_BG     = SH.UI.Colors.hud
+local COL_NAME   = SH.UI.Colors.text
 
 local function U(v) return SherlockHNS.UI.Unit(v) end
 
 local function F(size, weight)
-    return SherlockHNS.UI.Font(size, weight or 700, "Trebuchet MS")
+    return SherlockHNS.UI.Font(size, weight or 700)
 end
 
 -- ===== Esconde o target ID nativo (nome + vida) =====
@@ -149,7 +149,7 @@ hook.Add("HUDPaint", "SherlockHNS_Nameplate", function()
     local a = alpha / 255
     local accent = tag and Color(tag.color.r, tag.color.g, tag.color.b) or COL_NAME
 
-    draw.RoundedBox(U(6), x, y, boxW, boxH, ColorAlpha(COL_BG, 190 * a))
+    draw.RoundedBox(SH.UI.R("md"), x, y, boxW, boxH, ColorAlpha(COL_BG, COL_BG.a * a))
     surface.SetDrawColor(accent.r, accent.g, accent.b, 90 * a)
     surface.DrawOutlinedRect(x, y, boxW, boxH, 1)
 
@@ -164,6 +164,6 @@ hook.Add("HUDPaint", "SherlockHNS_Nameplate", function()
     -- dica só para administradores
     if lp:IsAdmin() and SH.Keys and SH.Keys.Get("modfile") > 0 and IsValid(NP.Current) then
         draw.SimpleText("[" .. SH.Keys.Name("modfile") .. "] Ficha", F(13), centerX, y + boxH + U(2),
-            ColorAlpha(Color(255, 214, 102), 230 * a), TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
+            ColorAlpha(SH.UI.Colors.accent, 230 * a), TEXT_ALIGN_CENTER, TEXT_ALIGN_TOP)
     end
 end)

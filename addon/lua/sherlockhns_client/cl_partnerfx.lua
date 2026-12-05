@@ -75,12 +75,13 @@ timer.Create("SherlockHNS_PartnerFxButton", 0.25, 0, function()
         button.line, button.sub = "", ""
 
         function button:Paint(w, h)
-            draw.RoundedBox(8, 0, 0, w, h, Color(0, 0, 0, self:IsHovered() and 220 or 160))
-            draw.RoundedBox(2, 0, 0, SH.UI.Unit(4), h, self.accent or color_white)
-            draw.SimpleText(self.line, SH.UI.Font(17, 700), SH.UI.Unit(14), h * 0.3, color_white,
-                TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
-            draw.SimpleText(self.sub, SH.UI.Font(14, 500), SH.UI.Unit(14), h * 0.72, Color(200, 200, 200),
-                TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+            local UI, C = SH.UI, SH.UI.Colors
+            UI.DrawHUDBox(0, 0, w, h, self.accent or C.accent)
+            if self:IsHovered() then draw.RoundedBox(UI.R("md"), 0, 0, w, h, C.rowAlt) end
+            draw.SimpleText(UI.Fit(self.line, UI.Font(15, 700), w - UI.Unit(24)), UI.Font(15, 700), UI.Unit(12),
+                h * 0.36, C.text, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
+            draw.SimpleText(UI.Fit(self.sub, UI.Font(13), w - UI.Unit(24)), UI.Font(13), UI.Unit(12), h * 0.72,
+                C.muted, TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER)
         end
     end
 
