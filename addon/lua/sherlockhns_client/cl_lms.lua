@@ -384,3 +384,36 @@ concommand.Add("hns_lms_stop", function()
     HideNowPlaying()
     fade, fadeGoal = 0, 0
 end)
+
+-- ===== Distância até o último runner =====
+-- O servidor só manda a posição para os killers e para quem está morto/espectando.
+local UNITS_PER_METER = 52.49 -- 1 unidade = 1,905 cm
+local runnerPos, runnerAt = nil, 0
+
+net.Receive("sherlockhns_lms_pos", function()
+    runnerPos, runnerAt = net.ReadVector(), CurTime()
+end)
+
+hook.Add("HUDPaint", "SherlockHNS_LMSDistance", function()
+    if not runnerPos or CurTime() - runnerAt > 1 then return end -- LMS acabou
+    if SH.IsMenuOpen and SH.IsMenuOpen() then return end
+
+    local lp = LocalPlayer()
+    local playing = lp:Alive() and lp:GetObserverMode() == OBS_MODE_NONE and lp:Team() ~= TEAM_SPECTATOR
+    local meters = (playing and lp:GetPos() or EyePos()):Distance(runnerPos) / UNITS_PER_METER
+
+    local target = runnerPos + Vector(0, 0, 80)
+    local screen = target:ToScreen()
+    local x, y = screen.x, screen.y
+    if not screen.visible then -- atrás da câmera: encosta no lado para onde virar
+        x = EyeAngles():Right():Dot(target - EyePos()) >= 0 and ScrW() or 0
+        y = ScrH() / 2
+    end
+
+    local margin = SH.UI.Unit(40)
+    x = math.Clamp(x, margin, ScrW() - margin)
+    y = math.Clamp(y, margin, ScrH() - margin)
+
+    draw.SimpleTextOutlined(("%d m"):format(math.Round(meters)), SH.UI.Font(18, 700), x, y,
+        Color(255, 220, 90), TEXT_ALIGN_CENTER, TEXT_ALIGN_CENTER, 1, color_black)
+end)
