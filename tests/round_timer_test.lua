@@ -15,7 +15,10 @@ local state=ROUND_ACTIVE
 function GetGlobalInt(k,d) if k=='sherlockhns_state' then return state end return d end
 function GetGlobalFloat(k,d) if k=='sherlockhns_state_end' then return left end return d end
 function GetGlobalEntity() end
-function IsValid() return false end
+local killers={}
+team={GetPlayers=function(t) return t==TEAM_KILLERS and killers or {} end}
+function IsValid(e) return e~=nil and e.valid==true end
+function Material() return {IsError=function() return true end} end
 function LocalPlayer() return {Team=function() return TEAM_HIDERS end} end
 system={IsLinux=function() return false end}
 hook={Add=function(event,id,fn) hooks[id]=fn end}
@@ -44,4 +47,19 @@ state=ROUND_PREP;left=20;calls={};paint()
 assert(calls[1].text=='PREPARAÇÃO' and fonts[calls[1].font].family=='Help Me')
 width,height=1280,720;hooks.SherlockHnS_TimerFont();calls={};paint()
 assert(fonts[calls[2].font].size==32 and fonts[calls[3].font].size==15)
-print('PASS: enlarged Help Me timer, two-digit hundredths, rollovers, preparation and resize')
+-- killer card to the right of the timer: nick + pill name
+local ent={valid=true,formTable={printName='Mr. Frog'},GetPillForm=function() return 'mr_frog' end}
+local killer={Nick=function() return 'Fulano' end,Alive=function() return true end}
+pk_pills={getMappedEnt=function(p) if p==killer then return ent end end}
+killers={killer};state=ROUND_ACTIVE;left=100;calls={};paint()
+local seen={}
+for _,c in ipairs(calls) do seen[c.text]=c end
+assert(seen.KILLER and seen.Fulano and seen['Mr. Frog'],'killer card missing')
+assert(seen.Fulano.x>seen['01:40'].x,'killer card should sit right of the timer')
+pk_pills=nil;calls={};paint();seen={}
+for _,c in ipairs(calls) do seen[c.text]=c end
+assert(seen['Sem pill'],'fallback label missing')
+state=ROUND_END;calls={};paint();seen={}
+for _,c in ipairs(calls) do seen[c.text]=c end
+assert(not seen.KILLER,'card hidden outside the round')
+print('PASS: killer card, enlarged Help Me timer, two-digit hundredths, rollovers, preparation and resize')

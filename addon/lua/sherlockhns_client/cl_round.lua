@@ -51,6 +51,64 @@ local function Pill(x, y, w, h, border)
     surface.DrawOutlinedRect(x, y, w, h, 1)
 end
 
+-- Pill atual do jogador (Parakeets pill base), ou nil se não estiver transformado.
+local function PillOf(ply)
+    local ent = pk_pills and pk_pills.getMappedEnt and pk_pills.getMappedEnt(ply)
+    if not IsValid(ent) then return end
+    local ft = ent.formTable
+    local id = ent.GetPillForm and ent:GetPillForm() or (ft and ft.name) or ""
+    local label = ft and ft.printName or id
+    if label == "" then return end
+    return tostring(label), id
+end
+
+local icons = {}
+local function PillIcon(id)
+    if not id or id == "" then return end
+    local path = "pills/" .. id .. ".png" -- mesmo ícone do ContentIcon/resultados
+    if icons[path] == nil then
+        local mat = Material(path, "smooth")
+        icons[path] = not mat:IsError() and mat or false
+    end
+    return icons[path] or nil
+end
+
+-- Card à direita do timer: quem é o killer e qual pill está usando.
+local function DrawKillers(state, tx, ty, th)
+    if state ~= ROUND_PREP and state ~= ROUND_ACTIVE and state ~= ROUND_LMS then return end
+    local killers = team.GetPlayers(TEAM_KILLERS)
+    if #killers == 0 then return end
+
+    local U = UI.Unit
+    local w = math.min(U(250), ScrW() - tx - 16)
+    if w < U(120) then return end
+    local rowH, head = U(30), U(26)
+    local h = math.max(th, head + #killers * rowH + U(8))
+    Pill(tx, ty, w, h, COL_WARN)
+    draw.SimpleText(#killers > 1 and "KILLERS" or "KILLER", stateFont, tx + U(12), ty + U(8),
+        COL_WARN, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+
+    local nameFont, pillFont = UI.Font(15, 800), UI.Font(12, 600)
+    for i, ply in ipairs(killers) do
+        local ry = ty + head + (i - 1) * rowH
+        local label, id = PillOf(ply)
+        local icon = PillIcon(id)
+        local textX = tx + U(12)
+        if icon then
+            surface.SetMaterial(icon)
+            surface.SetDrawColor(255, 255, 255, ply:Alive() and 255 or 90)
+            surface.DrawTexturedRect(textX, ry + U(2), rowH - U(4), rowH - U(4))
+            textX = textX + rowH
+        end
+        local avail = tx + w - U(12) - textX
+        local col = ply:Alive() and color_white or Color(150, 150, 150)
+        draw.SimpleText(UI.Fit(ply:Nick(), nameFont, avail), nameFont, textX, ry + U(2),
+            col, TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+        draw.SimpleText(UI.Fit(label or "Sem pill", pillFont, avail), pillFont, textX, ry + U(17),
+            Color(200, 200, 200), TEXT_ALIGN_LEFT, TEXT_ALIGN_TOP)
+    end
+end
+
 hook.Add("HUDPaint", "SherlockHnS_RoundHUD", function()
     if not UI.GameplayVisible() then return end
     if SH.IsMenuOpen and SH.IsMenuOpen() then return end
@@ -82,6 +140,7 @@ hook.Add("HUDPaint", "SherlockHnS_RoundHUD", function()
     local x        = cx - w / 2
 
     Pill(x, y, w, h, warn and COL_WARN or accent)
+    DrawKillers(state, x + w + U(8), y, h)
 
     local fLabel = stateFont
     draw.SimpleText(UI.Fit(label, fLabel, w - U(24)), fLabel, cx,
