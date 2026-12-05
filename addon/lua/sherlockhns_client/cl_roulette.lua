@@ -371,10 +371,14 @@ local function showRoulette(players, selected, duration)
 
     updatePage(1)
 
-    local nextTick = 0
+    local nextTick, rolling = 0, false
     frame.Think = function(self)
-        -- rodada cancelada pelo admin / jogadores insuficientes
-        if GetGlobalInt("sherlockhns_state", ROUND_WAITING) == ROUND_WAITING then
+        -- rodada cancelada pelo admin / jogadores insuficientes. A mensagem do sorteio chega
+        -- antes do estado novo, então só vale depois de o sorteio ter sido visto (na primeira
+        -- rodada o estado antigo ainda é a espera).
+        local state = GetGlobalInt("sherlockhns_state", ROUND_WAITING)
+        rolling = rolling or state == ROUND_ROULETTE
+        if rolling and state == ROUND_WAITING then
             self:Remove()
             return
         end
