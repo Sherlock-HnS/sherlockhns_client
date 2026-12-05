@@ -226,6 +226,8 @@ local function BuildGeneral(scroll, ui)
     Slider("Escala da HUD", "hns_hud_scale", 0.5, 2, 2)
     Check("Mostrar a quantidade de jogadores vivos", "hns_alive_counter")
     Check("Mostrar nameplates", "hns_nameplate")
+    Check("Mostrar o HUD da party", "hns_party_hud")
+    Check("Mostrar o nome dos amigos da party", "hns_party_names")
 
     Section("visual", "Aura e câmera", true)
     Check("Aura por entidade (menos lag; desmarque para usar halo)", "hns_aura_mode_entity")
