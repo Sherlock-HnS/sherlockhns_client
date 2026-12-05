@@ -56,6 +56,21 @@ timer.Create("SherlockHNS_SlideSound", 0.05, 0, function()
     end
 end)
 
+-- ===== Tecla de slide (Configurações > Teclas > Movimento) =====
+-- Segurar a tecla = correr + agachar no comando do jogador. Vai no usercmd,
+-- então o servidor e a predição veem o mesmo que o combo SHIFT + CTRL:
+-- o slide só começa se a velocidade passar do mínimo, e soltar a tecla encerra.
+local K = SherlockHNS.Keys
+hook.Add("CreateMove", "SherlockHNS_SlideKey", function(cmd)
+    if not (K and K.ById and K.ById.slide and K.IsDown("slide")) then return end
+
+    local lp = LocalPlayer()
+    if not (IsValid(lp) and SL.CanSlide(lp)) then return end
+    if K.CanListen and not K.CanListen() then return end
+
+    cmd:SetButtons(bit.bor(cmd:GetButtons(), IN_DUCK, IN_SPEED))
+end)
+
 hook.Add("EntityRemoved", "SherlockHNS_SlideSound", function(ent)
     if sounds[ent] then StopSound(ent) end
 end)

@@ -53,7 +53,8 @@ function SherlockHNS.BuildSlideTab(parent)
     note:SetWrap(true)
     note:SetAutoStretchVertical(true)
     note:SetDark(true)
-    note:SetText("Correndo (SHIFT), aperte agachar (CTRL) no chão. As porcentagens usam o sprint atual de cada " ..
+    note:SetText("Correndo (SHIFT), aperte agachar (CTRL) no chão, ou segure a tecla de slide " ..
+        "(Configurações > Teclas > Movimento). As porcentagens usam o sprint atual de cada " ..
         "jogador, então seguem a Compatibilização, os overrides de velocidade, o cooldown do killer e o 2x Speed. " ..
         "Pular ou soltar o agachar encerra o slide. Para tirar uma pill, defina hnsSlide = false na formTable.")
 
