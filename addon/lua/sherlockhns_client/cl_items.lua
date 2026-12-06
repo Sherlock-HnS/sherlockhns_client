@@ -1,5 +1,5 @@
--- Itens do runner (cliente): seção "Itens" do "Meu Personagem" e a página
--- "Armas e itens" do painel de admin.
+-- Armas do runner (cliente): seção "Armas" do "Meu Personagem" e a página
+-- "Armas" do painel de admin (Q).
 -- Servidor (quem garante a regra): gamemode/sv_items.lua | Shared: gamemode/sh_items.lua
 
 local SH  = SherlockHNS
@@ -17,7 +17,7 @@ I.Catalog   = I.Catalog or {} -- lista ordenada de classes
 I.Exclusive = I.Exclusive or {} -- [classe] = true
 I.State     = I.State or { on = true, max = I.HARD_MAX }
 
-local choice = CreateClientConVar("hns_items", "", true, true, "Itens que você leva na partida (classes separadas por vírgula)")
+local choice = CreateClientConVar("hns_items", "", true, true, "Armas que você leva na partida (classes separadas por vírgula)")
 
 -- servidor antigo (sem o recurso): nada aparece
 function I.Available() return util.NetworkStringToID(I.NET) ~= 0 end
@@ -71,13 +71,13 @@ function I.Toggle(class)
         end
     end
     if I.Locked(class) then return false, "Esse item é exclusivo para partners." end
-    -- itens que saíram do catálogo não contam no limite
+    -- armas que saíram do catálogo não contam no limite
     local valid = {}
     for _, c in ipairs(list) do
         if table.HasValue(I.Catalog, c) then valid[#valid + 1] = c end
     end
     if #valid >= I.State.max then
-        return false, ("Você já escolheu %d de %d itens. Tire um para escolher outro."):format(#valid, I.State.max)
+        return false, ("Você já escolheu %d de %d armas. Tire uma para escolher outra."):format(#valid, I.State.max)
     end
     valid[#valid + 1] = class
     choice:SetString(table.concat(valid, ","))
@@ -113,7 +113,7 @@ local function ItemIcon(parent, class, size)
 end
 
 -- ===== Seção do "Meu Personagem" =====
--- cl_partner.lua chama I.BuildSection(target, ui) dentro da seção "Itens".
+-- cl_partner.lua chama I.BuildSection(target, ui) dentro da seção "Armas".
 function I.BuildSection(parent, ui)
     local U, F = ui.U, ui.F
     local cardW, inset, picture, caption = U(130), U(6), U(78), U(32)
@@ -129,16 +129,16 @@ function I.BuildSection(parent, ui)
     function info:Think()
         local txt
         if not I.Available() then
-            txt = "Itens indisponíveis nesta versão do servidor."
+            txt = "Armas indisponíveis nesta versão do servidor."
         elseif not I.State.on or I.State.max == 0 then
-            txt = "Os itens estão desligados no momento. Você entra só com as mãos livres."
+            txt = "As armas estão desligadas no momento. Você entra só com as mãos livres."
         else
             local n = 0
             for _, c in ipairs(I.Chosen()) do
                 if table.HasValue(I.Catalog, c) then n = n + 1 end
             end
-            txt = ("Você sempre começa com as mãos livres. Escolha até %d itens para levar (%d/%d). " ..
-                "Troque de item na partida com a roda do mouse ou as teclas numéricas. " ..
+            txt = ("Você sempre começa com as mãos livres. Escolha até %d armas para levar (%d/%d). " ..
+                "Troque de arma na partida com a roda do mouse ou as teclas numéricas. " ..
                 "A troca vale na próxima vez que você nascer."):format(I.State.max, n, I.State.max)
         end
         if txt ~= self.txt then
@@ -259,7 +259,7 @@ function SH.BuildItemsTab(parent)
     local top = UI.Row(root, TOP)
     -- UI.Row organiza os filhos pela largura de cada um (UI.Flow)
     local enabled = UI.Create("DCheckBoxLabel", top)
-    enabled:SetText("Itens habilitados")
+    enabled:SetText("Armas habilitadas")
     enabled:SizeToContents()
     enabled:SetWide(enabled:GetWide() + 16)
     enabled.OnChange = function(_, v)
@@ -268,7 +268,7 @@ function SH.BuildItemsTab(parent)
     end
 
     local maxLabel = UI.Create("DLabel", top)
-    maxLabel:SetText("Itens por jogador:")
+    maxLabel:SetText("Armas por jogador:")
     maxLabel:SizeToContents()
     local maxBox = UI.Create("DComboBox", top)
     maxBox:SetWide(70)

@@ -271,9 +271,9 @@ function P.BuildTab(parent, ui)
     Section("character", "Pill principal", true)
     BuildCharacter(target, ui)
 
-    -- armas/itens que o runner leva além das mãos livres (cl_items.lua)
+    -- armas que o runner leva além das mãos livres (cl_items.lua)
     if SherlockHNS.Items and SherlockHNS.Items.BuildSection then
-        Section("items", "Itens da partida", true)
+        Section("items", "Armas", true)
         SherlockHNS.Items.BuildSection(target, ui)
     end
 

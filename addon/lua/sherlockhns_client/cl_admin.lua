@@ -731,9 +731,9 @@ local function BuildNav()
                 },
                 {
                     id = "Itens",
-                    label = "Armas e itens",
+                    label = "Armas",
                     icon = "icon16/gun.png",
-                    keys = "arma swep lanterna lampião câmera visão noturna mãos catálogo item partner",
+                    keys = "arma armas swep câmera visão noturna mãos catálogo item partner",
                     build = function(p)
                         if S.BuildItemsTab then return S.BuildItemsTab(p) end
                         local l = vgui.Create("DLabel", p)
