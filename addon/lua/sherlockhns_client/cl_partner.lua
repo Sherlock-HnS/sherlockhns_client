@@ -271,6 +271,12 @@ function P.BuildTab(parent, ui)
     Section("character", "Pill principal", true)
     BuildCharacter(target, ui)
 
+    -- armas que o runner leva além das mãos livres (cl_items.lua)
+    if SherlockHNS.Items and SherlockHNS.Items.BuildSection then
+        Section("items", "Armas", true)
+        SherlockHNS.Items.BuildSection(target, ui)
+    end
+
     Section("pfx", "Aura e raio (partner)", true)
     Info("No jogo, aperte a tecla do botão no canto da tela para ligar ou desligar a aura. " ..
         "Na primeira vez em cada partida cai um raio. Não funciona como pill, " ..

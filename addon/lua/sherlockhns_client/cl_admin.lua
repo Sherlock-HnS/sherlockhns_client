@@ -729,6 +729,19 @@ local function BuildNav()
                     keys = "pill lms música partner vip exclusivo bloquear",
                     build = function(p) return S.BuildExclusiveTab(p) end
                 },
+                {
+                    id = "Itens",
+                    label = "Armas",
+                    icon = "icon16/gun.png",
+                    keys = "arma armas swep câmera visão noturna mãos catálogo item partner",
+                    build = function(p)
+                        if S.BuildItemsTab then return S.BuildItemsTab(p) end
+                        local l = vgui.Create("DLabel", p)
+                        l:SetText("Este recurso ainda não está instalado no gamemode do servidor.")
+                        l:Dock(TOP)
+                        return l
+                    end
+                },
             },
         },
         {
