@@ -15,7 +15,7 @@ K.List = {
     { id = "poll", group = "votes",          label = "Enquete: segurar para liberar o mouse",             default = KEY_G, hold = true },
     { id = "modfile", group = "admin",       label = "Admin: abrir ficha do jogador (mira / espectando)", default = KEY_R },
     { id = "outfits", group = "menu",       label = "Abrir Outfits",                                     default = KEY_C },
-    { id = "pfx", group = "menu",           label = "Partner: aura e raio",                             default = KEY_R },
+    { id = "pfx", group = "menu",           label = "Partner: Herobrine (aura e raio)",                  default = KEY_R },
 }
 
 -- Slide (gamemode/sh_slide.lua): só com o gamemode que tem o slide.

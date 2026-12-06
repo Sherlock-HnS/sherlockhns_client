@@ -1,4 +1,4 @@
--- Efeitos de Partner (cliente): botão no canto, aura e raio.
+-- Herobrine, habilidade de Partner (cliente): botão no canto, aura e raio.
 -- Servidor: gamemode/sv_partnerfx.lua
 -- Nada é desenhado através de parede (sem $ignorez, halo ou entidades). O raio é o
 -- do pill Herobrine, que tem um clarão rápido capaz de iluminar além de parede fina.
@@ -93,7 +93,7 @@ timer.Create("SherlockHNS_PartnerFxButton", 0.25, 0, function()
     button.accent = Color(tonumber(r) or 80, tonumber(g) or 190, tonumber(b) or 255)
 
     local on = lp:GetNWBool("hns_pfx", false)
-    button.line = ("[%s]  Aura: %s"):format(K.Name("pfx"), on and "Desativar" or "Ativar")
+    button.line = ("[%s]  Herobrine: %s"):format(K.Name("pfx"), on and "Desativar" or "Ativar")
     button.sub = (not on and Blocked(lp))
         or (lp:GetNWBool("hns_pfx_used", false) and "Raio já usado nesta partida")
         or "Raio disponível (1 por partida)"

@@ -277,8 +277,37 @@ function P.BuildTab(parent, ui)
         SherlockHNS.Items.BuildSection(target, ui)
     end
 
-    Section("pfx", "Aura e raio (partner)", true)
-    Info("No jogo, aperte a tecla do botão no canto da tela para ligar ou desligar a aura. " ..
+    -- Herobrine: habilidade exclusiva de partner (aura + raio). Quem não é partner nem vê o
+    -- card: a caixa fica com altura 0 e volta a aparecer sozinha se o status mudar.
+    local pfxBody, pfxBox = SherlockHNS.UI.Section(scroll, "menu/benefits/pfx", "Herobrine (partner)", true, ui)
+    target = pfxBody
+    local pfxGap = UU(MM.gap)
+    local pfxThink = pfxBox.Think
+    function pfxBox:Think()
+        if P.IsPartner(lp) then
+            if self.hnsHidden then
+                self.hnsHidden = nil
+                self:DockMargin(0, 0, 0, pfxGap)
+            end
+            return pfxThink(self)
+        end
+        if self.hnsHidden and self:GetTall() == 0 then return end
+        self.hnsHidden = true
+        self:DockMargin(0, 0, 0, 0)
+        self:SetTall(0)
+        local canvas = self:GetParent()
+        if IsValid(canvas) then
+            canvas:InvalidateLayout()
+            if IsValid(canvas:GetParent()) then canvas:GetParent():InvalidateLayout() end
+        end
+    end
+    if not P.IsPartner(lp) then
+        pfxBox.hnsHidden = true
+        pfxBox:DockMargin(0, 0, 0, 0)
+        pfxBox:SetTall(0)
+    end
+
+    Info("No jogo, aperte a tecla do botão no canto da tela para ativar ou desativar o Herobrine. " ..
         "Na primeira vez em cada partida cai um raio. Não funciona como pill, " ..
         "na espera por jogadores nem no sorteio.")
     local cvPfx = GetConVar("hns_pfx_color")
@@ -291,7 +320,7 @@ function P.BuildTab(parent, ui)
     pfxColor:SetWangs(true)
     local r, g, b = string.match(cvPfx:GetString(), "(%d+) (%d+) (%d+)")
     pfxColor:SetColor(Color(tonumber(r) or 80, tonumber(g) or 190, tonumber(b) or 255))
-    Btn(function() return "Salvar cor da aura" end, function()
+    Btn(function() return "Salvar cor do Herobrine" end, function()
         local c = pfxColor:GetColor()
         cvPfx:SetString(("%d %d %d"):format(c.r, c.g, c.b))
         surface.PlaySound("buttons/button14.wav")
