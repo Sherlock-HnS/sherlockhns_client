@@ -1,1 +1,12 @@
 addon/lua/.DS_Store
+
+# Arquivos de sistema e editores
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+*.swp
+*~
