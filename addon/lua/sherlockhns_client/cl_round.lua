@@ -8,14 +8,15 @@ local C        = UI.Colors
 local COL_WARN = C.danger
 local COL_LMS  = C.lms
 
--- Bundled Help Me font. Linux resolves custom fonts by the filename.
-local TIMER_FAMILY = system.IsLinux() and "helpme" or "Help Me"
-local timerFont, fractionFont, stateFont
+-- Fonte de títulos do tema (VCR OSD Mono), a mesma do menu e dos resultados.
+local TIMER_FAMILY = UI.DisplayFamily()
+local timerFont, fractionFont, stateFont, stateSmallFont
 local function RefreshTimerFont()
     local scale = math.min(ScrW() / 1920, ScrH() / 1080)
     timerFont = UI.FontPixels(math.max(1, math.Round(48 * scale)), 500, TIMER_FAMILY)
     fractionFont = UI.FontPixels(math.max(1, math.Round(22 * scale)), 500, TIMER_FAMILY)
     stateFont = UI.FontPixels(math.max(1, math.Round(19 * scale)), 500, TIMER_FAMILY)
+    stateSmallFont = UI.FontPixels(math.max(1, math.Round(15 * scale)), 500, TIMER_FAMILY)
 end
 RefreshTimerFont()
 hook.Add("OnScreenSizeChanged", "SherlockHnS_TimerFont", RefreshTimerFont)
@@ -143,7 +144,10 @@ hook.Add("HUDPaint", "SherlockHnS_RoundHUD", function()
     Pill(x, y, w, h, warn and COL_WARN or accent)
     DrawKillers(state, x + w + U(8), y, h)
 
+    -- Fonte monoespaçada é larga: o texto mais longo ("AGUARDANDO TODOS CARREGAREM") desce de tamanho em vez de ganhar reticências.
     local fLabel = stateFont
+    surface.SetFont(stateFont)
+    if surface.GetTextSize(label) > w - U(24) then fLabel = stateSmallFont end
     draw.SimpleText(UI.Fit(label, fLabel, w - U(24)), fLabel, cx,
         hasTimer and (y + U(8)) or (y + h / 2), accent,
         TEXT_ALIGN_CENTER, hasTimer and TEXT_ALIGN_TOP or TEXT_ALIGN_CENTER)

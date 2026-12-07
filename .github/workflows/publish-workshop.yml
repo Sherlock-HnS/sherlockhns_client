@@ -52,7 +52,7 @@ jobs:
           if find addon ! -type d ! -type f | grep .; then exit 1; fi
           find addon -type f | while read -r path; do
             case "$path" in
-              addon/resource/fonts/helpme.ttf|addon/resource/fonts/vcr_osd_mono.ttf|addon/lua/sherlockhns_client/licenses/help_me.lua) ;;
+              addon/resource/fonts/vcr_osd_mono.ttf) ;;
               addon/addon.json|addon/materials/sherlockhns/*.png|addon/sound/sherlockhns/lms/*.mp3) ;;
               addon/sound/sherlockhns/partner/raio.mp3) ;;
               addon/lua/sherlockhns_client/sh_lms_playlist.lua) ;;
