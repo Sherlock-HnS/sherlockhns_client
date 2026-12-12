@@ -34,7 +34,13 @@ end
 
 local voiceCache = {}
 
+-- Linhas do scoreboard continuam sendo pintadas por alguns frames depois que o jogador
+-- sai (ply vira NULL e ply:IsBot() erra com "Tried to use a NULL entity!").
+-- Para player inválido devolvemos um estado inerte, que nunca é gravado em cookie.
+local INVALID_STATE = { key = "hns_voice_invalid", vol = 1, mute = false, invalid = true }
+
 local function VState(ply)
+    if not IsValid(ply) then return INVALID_STATE end
     local key = VKey(ply)
     local s = voiceCache[key]
     if not s then
@@ -59,6 +65,7 @@ local function ApplyVoice(ply)
 end
 
 function SB.SetVolume(ply, v)
+    if not IsValid(ply) then return end
     local s = VState(ply)
     s.vol = math.Clamp(v, 0, 1)
     timer.Create("hns_vsave_vol_" .. s.key, 0.5, 1, function()
@@ -68,6 +75,7 @@ function SB.SetVolume(ply, v)
 end
 
 function SB.SetMuted(ply, state)
+    if not IsValid(ply) then return end
     local s = VState(ply)
     s.mute = state and true or false
     cookie.Set(s.key .. "_mute", s.mute and "1" or "0") -- raro, pode gravar direto
@@ -100,6 +108,7 @@ local function MakeSlider(row, ply)
     s:SetCursor("hand")
 
     function s:Paint(w, h)
+        if not IsValid(ply) then return end
         local v = SB.IsMuted(ply) and 0 or SB.GetVolume(ply)
         local ty = h / 2
         -- mesma trilha dos sliders do skin: linha de referência visível + contorno na bolinha
@@ -159,6 +168,7 @@ local function MakeRow(parent, ply)
         mute:SetText("")
         mute:SetTooltip("Mutar / desmutar")
         function mute:Paint(w, h)
+            if not IsValid(ply) then return true end
             local m = SB.IsMuted(ply)
             if self:IsHovered() then draw.RoundedBox(UI.R("sm"), 0, U(5), w, h - U(10), C.raised) end
             surface.SetDrawColor(255, 255, 255, m and 120 or 255)
