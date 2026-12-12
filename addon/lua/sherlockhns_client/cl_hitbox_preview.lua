@@ -121,6 +121,9 @@ local function V(x, y, z) return Vector(x, y, z) end
 
 function P.Create(parent)
     local pnl = UI.Create("DModelPanel", parent)
+    -- DModelPanel só cria a entidade em SetModel e só chama LayoutEntity com ela válida:
+    -- sem um modelo inicial o painel nunca desenhava nada.
+    pnl:SetModel("models/error.mdl")
     pnl:SetFOV(38)
     pnl:SetAmbientLight(Color(90, 90, 100))
     pnl.yaw, pnl.pitch = 35, 12
@@ -160,25 +163,43 @@ function P.Create(parent)
         return native, P.Box(ft, self.GetSpec(), false)
     end
 
+    function pnl:Think()
+        self:Refresh()
+    end
+
     function pnl:LayoutEntity(ent)
         self:Refresh()
         if not IsValid(ent) then return end
         ent:SetAngles(angle_zero)
         ent:FrameAdvance(RealFrameTime())
 
+        -- Enquadra pelas caixas (o que importa aqui); o modelo entra limitado a 1x o tamanho delas,
+        -- porque o bounds de alguns modelos é enorme e deixava tudo minúsculo.
         local native, box = self:Boxes()
-        local lo, hi = V(0, 0, 0), V(0, 0, 0)
+        local lo, hi
         local function Grow(b)
             if not b then return end
+            if not lo then
+                lo, hi = V(b[1], b[2], b[3]), V(b[4], b[5], b[6])
+                return
+            end
             lo = V(math.min(lo.x, b[1]), math.min(lo.y, b[2]), math.min(lo.z, b[3]))
             hi = V(math.max(hi.x, b[4]), math.max(hi.y, b[5]), math.max(hi.z, b[6]))
         end
         Grow(native)
         Grow(box)
         if not self.noModel then
-            local rmin, rmax = ent:GetRenderBounds()
-            Grow({ rmin.x, rmin.y, rmin.z, rmax.x, rmax.y, rmax.z })
+            local mn, mx = ent:GetModelBounds()
+            local sc = ent:GetModelScale() or 1
+            mn, mx = mn * sc, mx * sc
+            if lo then
+                local size = hi - lo
+                mn = V(math.max(mn.x, lo.x - size.x), math.max(mn.y, lo.y - size.y), math.max(mn.z, lo.z - size.z))
+                mx = V(math.min(mx.x, hi.x + size.x), math.min(mx.y, hi.y + size.y), math.min(mx.z, hi.z + size.z))
+            end
+            Grow({ mn.x, mn.y, mn.z, mx.x, mx.y, mx.z })
         end
+        if not lo then lo, hi = V(-16, -16, 0), V(16, 16, 72) end
 
         if self.dragging then
             local cx, cy = input.GetCursorPos()
@@ -225,6 +246,12 @@ function P.Create(parent)
     function pnl:OnMouseReleased()
         self.dragging = false
         self:MouseCapture(false)
+    end
+
+    function pnl:Paint(w, h)
+        draw.RoundedBox(6, 0, 0, w, h, Color(24, 24, 30))
+        local base = vgui.GetControlTable("DModelPanel")
+        if base and base.Paint then base.Paint(self, w, h) end
     end
 
     function pnl:PaintOver(w, h)
