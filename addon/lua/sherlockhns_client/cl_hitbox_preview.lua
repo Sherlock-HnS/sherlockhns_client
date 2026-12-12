@@ -114,7 +114,7 @@ function P.ModelOf(name)
             if isstring(v) then m = v break end
         end
     end
-    if isstring(m) and m ~= "" and util.IsValidModel(m) then return m end
+    if isstring(m) and m ~= "" then return m end
 end
 
 local function V(x, y, z) return Vector(x, y, z) end
@@ -210,17 +210,24 @@ function P.Create(parent)
 
         local center = (lo + hi) / 2
         local radius = math.max(hi:Distance(lo) / 2, 16)
-        local dist = radius / math.sin(math.rad(self:GetFOV() / 2)) * 1.05
+        local w, h = math.max(self:GetWide(), 1), math.max(self:GetTall(), 1)
+        local hfov = math.rad(self:GetFOV())
+        local vfov = 2 * math.atan(math.tan(hfov / 2) * h / w) -- FOV do GMod é horizontal
+        local dist = radius / math.sin(math.min(hfov, vfov) / 2) * 1.15
         local dir = Angle(self.pitch, self.yaw, 0):Forward()
         self:SetCamPos(center - dir * dist)
         self:SetLookAt(center)
     end
 
+    -- Retornar false aqui faria o DModelPanel pular também o PostDrawModel (as caixas sumiriam):
+    -- sem modelo, só deixa o modelo transparente.
     function pnl:PreDrawModel(ent)
-        if self.noModel then return false end
+        if self.noModel then render.SetBlend(0) end
+        return true
     end
 
     function pnl:PostDrawModel(ent)
+        render.SetBlend(1)
         local native, box = self:Boxes()
         local origin = ent:GetPos()
         render.SetColorMaterial()
