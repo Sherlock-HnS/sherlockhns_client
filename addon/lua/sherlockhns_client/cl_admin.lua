@@ -58,43 +58,14 @@ net.Receive("sherlockhns_admin_spawns", function()
     end
 end)
 
--- ===== Auditoria (Kill API / Abilities API) =====
-local audit   = {} -- [pill] = { k, a }
-local ST_TEXT = { [0] = "-", "OK", "Não", "Parcial" }
-local UI      = SherlockHNS.UI
-local AC      = UI.Colors
-local ST_COL  = { [0] = AC.subtle, AC.success, AC.danger, AC.warning }
-
-net.Receive("sherlockhns_pillaudit_sync", function()
-    local n = net.ReadUInt(16)
-    local list = util.JSONToTable(util.Decompress(net.ReadData(n)) or "") or {}
-    audit = {}
-    for _, e in ipairs(list) do audit[e.n] = { k = e.k, a = e.a } end
-    if IsValid(frame) and frame.Refresh then frame:Refresh() end
-end)
-
-local function Pending(p)
-    local a = audit[p.name]
-    return a ~= nil and (a.k >= 2 or a.a >= 2)
-end
-
--- Atualiza as colunas Kill/Abil. só quando o estado da auditoria mudou
-local function SetPillAudit(line, p)
-    local a = audit[p.name]
-    local k, ab = a and a.k or -1, a and a.a or -1
-    if line.auditK == k and line.auditA == ab then return end
-    line.auditK, line.auditA = k, ab
-    line:SetColumnText(3, a and ST_TEXT[a.k] or "?")
-    line:SetColumnText(4, a and ST_TEXT[a.a] or "?")
-    line.Columns[3]:SetTextColor(a and ST_COL[a.k] or ST_COL[0])
-    line.Columns[4]:SetTextColor(a and ST_COL[a.a] or ST_COL[0])
-end
+-- (a auditoria Kill/Abilities/Hitbox fica em cl_admin_audit.lua)
+local UI = SherlockHNS.UI
+local AC = UI.Colors
 
 local function AddPillLine(list, p)
-    local line = list:AddLine(p.label, p.name, "", "")
+    local line = list:AddLine(p.label, p.name)
     line:SetSortValue(1, p.lower)
     line.pillName = p.name
-    SetPillAudit(line, p)
     return line
 end
 
@@ -338,8 +309,6 @@ local function MakeList(parent)
     l:SetMultiSelect(true)
     l:AddColumn("Pill")
     l:AddColumn("ID")
-    l:AddColumn("Kill"):SetFixedWidth(52)
-    l:AddColumn("Abil."):SetFixedWidth(52)
     return l
 end
 
@@ -352,12 +321,6 @@ local function BuildPillsTab(sheet, owner)
     search:Dock(TOP)
     search:DockMargin(0, 0, 0, 6)
     search:SetPlaceholderText("Buscar pill...")
-
-    local only = SherlockHNS.UI.Create("DCheckBoxLabel", pnl)
-    only:Dock(TOP)
-    only:DockMargin(0, 0, 0, 6)
-    only:SetText("Só pills não convertidas (Kill API / Abilities API)")
-    only:SetDark(true)
 
     local info = SherlockHNS.UI.Create("DLabel", pnl)
     info:Dock(TOP)
@@ -397,12 +360,9 @@ local function BuildPillsTab(sheet, owner)
     SherlockHNS.UI.Button(bottom, "Limpar tudo", function() SendAction("clearpills") end)
 
     local allPills = GetAllPills()
-    local killOk, killPend, abOk, abPend = 0, 0, 0, 0
 
     function info:Think()
-        local ghost = GetGlobalBool("sherlockhns_specghost_on", false)
-        local txt = ("Whitelist - Kill API: %d ok / %d pendentes   Abilities: %d ok / %d pendentes   |   Espectador legado: %s")
-            :format(killOk, killPend, abOk, abPend, ghost and "ATIVO" or "inativo")
+        local txt = ("Whitelist: %d pills habilitadas de %d"):format(table.Count(whitelist), #allPills)
         -- SetText invalida o layout; só chama quando o texto muda (não a cada frame)
         if txt ~= self.txt then
             self.txt = txt
@@ -417,21 +377,13 @@ local function BuildPillsTab(sheet, owner)
 
     function owner:Refresh()
         local filter = string.lower(search:GetValue() or "")
-        local pendingOnly = only:GetChecked()
         local added = { [left] = false, [right] = false }
-        killOk, killPend, abOk, abPend = 0, 0, 0, 0
 
         for _, p in ipairs(allPills) do
             local inWl = whitelist[p.name]
-            local a = audit[p.name]
-            if inWl and a then
-                if a.k == 1 then killOk = killOk + 1 elseif a.k >= 2 then killPend = killPend + 1 end
-                if a.a == 1 then abOk = abOk + 1 elseif a.a >= 2 then abPend = abPend + 1 end
-            end
 
             local target
-            if (not pendingOnly or Pending(p)) and (filter == ""
-                or p.lower:find(filter, 1, true) or p.lname:find(filter, 1, true)) then
+            if filter == "" or p.lower:find(filter, 1, true) or p.lname:find(filter, 1, true) then
                 target = inWl and right or left
             end
 
@@ -442,9 +394,7 @@ local function BuildPillsTab(sheet, owner)
             end
 
             if target then
-                if row then
-                    SetPillAudit(row.line, p)
-                else
+                if not row then
                     rows[p.name] = { list = target, line = AddPillLine(target, p) }
                     added[target] = true
                 end
@@ -463,7 +413,6 @@ local function BuildPillsTab(sheet, owner)
             if IsValid(pnl) then owner:Refresh() end
         end)
     end
-    only.OnChange = function() owner:Refresh() end
 
     return pnl
 end
@@ -660,8 +609,22 @@ local function BuildNav()
                     id = "Pills (whitelist)",
                     label = "Whitelist",
                     icon = "icon16/pill.png",
-                    keys = "auditoria kill api abilities habilidades espectador",
+                    keys = "escolher habilitar pills sorteio",
                     build = function(p, f) return BuildPillsTab(p, f) end
+                },
+                {
+                    id = "AuditoriaPills",
+                    label = "Auditoria",
+                    icon = "icon16/zoom.png",
+                    keys = "auditoria kill api abilities habilidades hitbox api pendentes legado espectador",
+                    build = function(p) return S.BuildPillAuditTab(p) end
+                },
+                {
+                    id = "HitboxPills",
+                    label = "Hitbox",
+                    icon = "icon16/shape_handles.png",
+                    keys = "hitbox caixa acerto tamanho runner pill escala colisão hull tiros",
+                    build = function(p) return S.BuildHitboxTab(p) end
                 },
                 {
                     id = "Movimento",
