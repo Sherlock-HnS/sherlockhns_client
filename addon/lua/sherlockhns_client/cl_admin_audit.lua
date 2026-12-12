@@ -274,6 +274,12 @@ function SherlockHNS.BuildHitboxTab(sheet)
 
     local rowBtns = UI.Row(right)
 
+    -- Prévia 3D: modelo da pill + caixa nativa (azul) e caixa com o ajuste atual (laranja)
+    local preview = SherlockHNS.HitboxPreview.Create(right)
+    preview:Dock(TOP)
+    preview:DockMargin(0, 0, 0, 6)
+    preview:SetTall(250)
+
     local form = UI.Form(right)
     form:Dock(FILL)
 
@@ -333,6 +339,19 @@ function SherlockHNS.BuildHitboxTab(sheet)
     local selected -- id do alvo ({name} ou "@runner")
     local loading, dirty = false, false
     local loadedSig
+
+    -- Spec que os controles representam agora (ainda não aplicada); nil = sem hitbox custom.
+    preview.GetTarget = function() return selected end
+    preview.GetSpec = function()
+        if off:GetChecked() then return nil end
+        local base = Spec(hb.boxes[selected])
+        if base == nil and not dirty then return nil end
+
+        local spec = istable(base) and table.Copy(base) or {}
+        spec.scale = nil
+        spec.scaleXY, spec.scaleZ, spec.pad = sxy:GetValue(), sz:GetValue(), pad:GetValue()
+        return spec
+    end
 
     local function Dirty() if not loading then dirty = true end end
     for _, sl in ipairs({ sxy, sz, pad }) do sl.OnValueChanged = Dirty end
